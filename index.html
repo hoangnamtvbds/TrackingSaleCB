@@ -1191,6 +1191,29 @@
       return isoStr || "";
     }
 
+    let LOAD_REPORT = { info: [], warn: [] };
+    function stripVN(s) {
+      return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+    }
+    // Nhận diện SR theo tên chính xác (không phân biệt dấu/hoa thường/thứ tự từ), không đoán theo từ khóa
+    function resolveSR(v) {
+      const t = stripVN(v).replace(/\s+/g, ' ').trim(); if (!t) return '';
+      const tok = x => stripVN(x).split(/\s+/).filter(Boolean).sort().join(' ');
+      const tt = tok(t);
+      const it = TEAM_SR_ORDER.find(i => [i.key, i.cvtcsr, i.name, i.hrid].some(x => stripVN(x).trim() === t || tok(x) === tt));
+      return it ? it.key : '';
+    }
+    // Tìm sheet theo tên; nếu không có thì quét nội dung 15 dòng đầu của từng sheet
+    function findSheetSmart(wb, nameKeys, contentKeys) {
+      const byName = wb.SheetNames.find(s => nameKeys.some(k => stripVN(s).includes(k)));
+      if (byName) return byName;
+      return wb.SheetNames.find(s => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[s], { header: 1, defval: "" }).slice(0, 15);
+        const txt = stripVN(rows.map(r => (r || []).join(' ')).join(' '));
+        return contentKeys.every(k => txt.includes(k));
+      }) || '';
+    }
+
     function normalizeSR(name) {
       if (!name) return "";
       const s = String(name).trim();
@@ -1520,7 +1543,7 @@
       showToast('Đã đồng bộ dữ liệu mới nhất!', 'info');
     }
 
-    function showToast(msg, type = 'success') {
+    function showToast(msg, type = 'success', ms = 2400) {
       const container = document.getElementById('toastContainer');
       if (!container) return;
       const colors = {
@@ -1541,7 +1564,7 @@
       setTimeout(() => {
         el.classList.add('-translate-y-2', 'opacity-0');
         setTimeout(() => el.remove(), 300);
-      }, 2400);
+      }, ms);
     }
 
     let searchDebounceTimer = null;
@@ -3279,60 +3302,119 @@
       try {
         if (fTrack) {
           const wb = XLSX.read(await fTrack.arrayBuffer(), { dense: false });
-          const sT = wb.SheetNames.find(s => s.toLowerCase().includes('toft') || s.toLowerCase().includes('display')) || wb.SheetNames[0];
+          LOAD_REPORT = { info: [], warn: [] };
+          // ===== DISPLAY (TOFT) =====
+          const sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']) || wb.SheetNames[0];
           if (wb.Sheets[sT]) {
             const raw = XLSX.utils.sheet_to_json(wb.Sheets[sT], { header: 1 });
-            let hIdx = 3;
-            for (let i = 0; i < Math.min(10, raw.length); i++) {
-              if ((raw[i] || []).join(' ').toLowerCase().includes('mã điểm bán')) { hIdx = i; break; }
+            let hIdx = -1;
+            for (let i = 0; i < Math.min(15, raw.length); i++) {
+              if (stripVN((raw[i] || []).join(' ')).includes('ma diem ban')) { hIdx = i; break; }
             }
-            const h = (raw[hIdx] || []).map(v => String(v || '').trim().toLowerCase());
-            let colProg = 3, colCode = 5, colName = 6, colSr = 8, colTarH = 10, colTarP = 13;
+            if (hIdx < 0) { hIdx = 3; LOAD_REPORT.warn.push(`Display: không thấy dòng tiêu đề "Mã điểm bán" ở sheet "${sT.trim()}", dùng tạm dòng 4`); }
+            const h = (raw[hIdx] || []).map(v => stripVN(v).replace(/\s+/g, ' ').trim());
+            const D = {};
             h.forEach((v, i) => {
-              if (v.includes('mã chương trình') || v.includes('mã ct')) colProg = i;
-              if (v.includes('mã điểm bán')) colCode = i;
-              if (v.includes('tên điểm bán')) colName = i;
-              if (v.includes('sr')) colSr = i;
-              if (v.includes('tar') && v.includes('huda')) colTarH = i;
-              if (v.includes('tar') && v.includes('pre')) colTarP = i;
+              if (D.prog == null && (v.includes('ma chuong trinh') || v.includes('ma ct'))) D.prog = i;
+              if (D.code == null && v.includes('ma diem ban')) D.code = i;
+              if (D.name == null && v.includes('ten diem ban')) D.name = i;
+              if (v === 'sr' || v.startsWith('sr ')) { if (D.sr == null || v.includes('quan ly')) D.sr = i; }
+              if (D.tarH == null && v.includes('tar') && v.includes('huda')) D.tarH = i;
+              if (D.tarP == null && v.includes('tar') && v.includes('pre')) D.tarP = i;
             });
-            MASTER = [];
+            const need = { prog: 3, code: 5, name: 6, sr: 8, tarH: 10, tarP: 13 };
+            const lbl = { prog: 'Mã chương trình', code: 'Mã điểm bán', name: 'Tên điểm bán', sr: 'SR', tarH: 'Tar Huda', tarP: 'Tar Pre' };
+            Object.keys(need).forEach(k => { if (D[k] == null) { D[k] = need[k]; LOAD_REPORT.warn.push(`Display: không thấy cột "${lbl[k]}", dùng tạm cột số ${need[k] + 1}`); } });
+            MASTER = []; let noLv = 0, inTeam = 0;
             for (let i = hIdx + 1; i < raw.length; i++) {
-              const r = raw[i]; if (!r || !r[colCode]) continue;
-              const pc = String(r[colProg] || '').trim().toUpperCase();
+              const r = raw[i]; if (!r || !r[D.code]) continue;
+              const code = String(r[D.code]).trim();
+              if (stripVN(code).includes('ma diem ban')) continue;
+              const pc = String(r[D.prog] || '').trim().toUpperCase();
+              const lv = pc.includes("LV1") ? "LV1" : (pc.includes("LV2") ? "LV2" : (pc.includes("LV3") ? "LV3" : ""));
+              if (!lv) noLv++;
+              const sr = normalizeSR(r[D.sr]);
+              if (TEAM_SRS.includes(sr)) inTeam++;
               MASTER.push({
-                prog: pc, code: String(r[colCode]).trim(), name: String(r[colName] || '').trim(),
-                sr: normalizeSR(r[colSr]), level: pc.includes("LV1") ? "LV1" : (pc.includes("LV2") ? "LV2" : "LV3"),
-                tarHuda: parseFloat(r[colTarH]) || 0, tarPre: parseFloat(r[colTarP]) || 0
+                prog: pc, code, name: String(r[D.name] || '').trim(), sr, level: lv || "LV3",
+                tarHuda: parseFloat(r[D.tarH]) || 0, tarPre: parseFloat(r[D.tarP]) || 0
               });
             }
+            LOAD_REPORT.info.push(`Display: ${MASTER.length} điểm (${inTeam} điểm của team)`);
+            if (!MASTER.length) LOAD_REPORT.warn.push('Display: không đọc được điểm nào');
+            else if (!inTeam) LOAD_REPORT.warn.push('Display: không điểm nào khớp SR của team, kiểm tra cột SR');
+            if (noLv) LOAD_REPORT.warn.push(`Display: ${noLv} điểm không có LV1/LV2/LV3 trong mã chương trình, tạm tính LV3`);
           }
 
-          const sL = wb.SheetNames.find(s => s.toLowerCase().includes('listing') || s.toLowerCase().includes('fee') || s.toLowerCase().includes('free'));
-          if (sL && wb.Sheets[sL]) {
+          // ===== LISTING FEE =====
+          const sL = findSheetSmart(wb, ['listing', 'fee', 'free'], ['code dragon', 'kenh']);
+          if (!sL || !wb.Sheets[sL]) {
+            LOAD_REPORT.warn.push('Listing Fee: không tìm thấy sheet (tên chứa listing/fee/free hoặc có cột CODE DRAGON, KÊNH). Giữ nguyên dữ liệu cũ');
+          } else {
             const rawLF = XLSX.utils.sheet_to_json(wb.Sheets[sL], { header: 1, defval: "" });
-            LISTING_FEE = [];
-            for (let r = 0; r < rawLF.length; r++) {
-              const row = rawLF[r]; if (!row || row.length === 0) continue;
-              let isHDL = false, dragonCode = "", rawSR = "", rawOutlet = "", onOff = "", kenhDesc = "", district = "", tarHL = 0;
-              for (let c = 0; c < row.length; c++) {
-                const cell = String(row[c] || '').trim();
-                if (cell.includes("Hồ Đức Lợi") || cell.includes("Ho Duc Loi")) isHDL = true;
-                if ((cell.startsWith('CB') || cell.startsWith('CD')) && cell.length >= 8 && cell.length <= 13) {
-                  dragonCode = cell; rawSR = String(row[c + 1] || '').trim(); rawOutlet = String(row[c + 2] || '').trim();
-                  onOff = String(row[c + 3] || row[c + 4] || '').trim().toUpperCase(); kenhDesc = String(row[c + 4] || row[c + 5] || '').trim();
-                  district = String(row[c + 5] || row[c + 6] || '').trim(); tarHL = parseFloat(row[c + 6] || row[c + 7]) || 0;
-                }
-              }
-              if (isHDL && dragonCode) {
-                const ct = (onOff === "OFF" || kenhDesc.toLowerCase().includes("tap hoa") || kenhDesc.toLowerCase().includes("grocery")) ? "TOFT" : "TONT";
-                const tc = (ct === "TONT") ? Math.max(15, Math.round(tarHL / CASE_VOLUME) || 15) : Math.max(30, Math.round(tarHL / CASE_VOLUME) || 30);
-                LISTING_FEE.push({
-                  code: dragonCode, name: rawOutlet || dragonCode, sr: normalizeSR(rawSR), channelType: ct,
-                  channelDesc: kenhDesc || (ct === "TONT" ? "Quán nhậu" : "Tạp hóa"), district, tarCases: tc, tarHL: tarHL <= 0 ? tc * CASE_VOLUME : tarHL
+            // Tiêu đề chỉ dùng làm gợi ý; nội dung từng ô mới là căn cứ chính (tiêu đề có thể ghi sai cột)
+            const H = {};
+            for (let i = 0; i < Math.min(15, rawLF.length); i++) {
+              const cs = (rawLF[i] || []).map(v => stripVN(v).replace(/\s+/g, ' ').trim());
+              if (cs.some(x => x.includes('code')) && cs.some(x => x.includes('kenh'))) {
+                cs.forEach((x, j) => {
+                  if (H.onoff == null && (x.includes('lv tham gia') || x === 'on/off')) H.onoff = j;
+                  if (H.kenh == null && x.includes('kenh')) H.kenh = j;
+                  if (H.huyen == null && x.includes('huyen')) H.huyen = j;
+                  if (H.tar == null && x.startsWith('tar') && x.includes('total')) H.tar = j;
                 });
+                break;
               }
             }
+            const isCode = v => /^C[BD]\d{6,11}$/i.test(String(v).trim());
+            const isOnOff = v => /^(on|off)$/i.test(String(v).trim());
+            const isNum = v => v !== '' && v !== null && !isNaN(parseFloat(v)) && isFinite(v);
+            const txt = v => String(v == null ? '' : v).trim();
+            const seen = new Map(); const unknownSR = []; let otherTeam = 0, dup = 0, noTar = 0;
+            for (let r = 0; r < rawLF.length; r++) {
+              const row = rawLF[r]; if (!row || row.length === 0) continue;
+              const ci = row.findIndex(isCode); if (ci < 0) continue;
+              const code = txt(row[ci]);
+              let srIdx = -1;
+              for (let j = 0; j < row.length; j++) { if (j !== ci && resolveSR(row[j])) { srIdx = j; break; } }
+              const isHDL = row.some(x => stripVN(x).includes('ho duc loi'));
+              if (srIdx < 0 && !isHDL) { otherTeam++; continue; }
+              let sr;
+              if (srIdx >= 0) sr = resolveSR(row[srIdx]);
+              else { sr = normalizeSR(row[ci + 1]); if (!TEAM_SRS.includes(sr)) { unknownSR.push(code); continue; } }
+              let name = '';
+              for (const j of [ci + 1, ci + 2]) { if (j !== srIdx && txt(row[j]) && !isOnOff(row[j]) && !isNum(row[j])) { name = txt(row[j]); break; } }
+              let oi = (H.onoff != null && isOnOff(row[H.onoff])) ? H.onoff : row.findIndex((x, j) => j > ci && isOnOff(x));
+              const onOff = oi >= 0 ? txt(row[oi]).toUpperCase() : '';
+              const okText = j => j != null && j >= 0 && txt(row[j]) && !isNum(row[j]) && !isOnOff(row[j]);
+              let ki = okText(H.kenh) ? H.kenh : (oi >= 0 && okText(oi + 1) ? oi + 1 : -1);
+              const kenhDesc = ki >= 0 ? txt(row[ki]) : '';
+              let di = okText(H.huyen) ? H.huyen : (ki >= 0 && okText(ki + 1) ? ki + 1 : -1);
+              const district = di >= 0 ? txt(row[di]) : '';
+              let tarHL = (H.tar != null && isNum(row[H.tar])) ? parseFloat(row[H.tar]) : 0;
+              if (tarHL <= 0) { for (let j = Math.max(ci, di, ki) + 1; j < row.length; j++) { if (isNum(row[j]) && parseFloat(row[j]) > 0) { tarHL = parseFloat(row[j]); break; } } }
+              if (tarHL <= 0) noTar++;
+              const kl = stripVN(kenhDesc);
+              const ct = (onOff === "OFF" || kl.includes("tap hoa") || kl.includes("grocery")) ? "TOFT" : "TONT";
+              const tc = (ct === "TONT") ? Math.max(15, Math.round(tarHL / CASE_VOLUME) || 15) : Math.max(30, Math.round(tarHL / CASE_VOLUME) || 30);
+              if (seen.has(code)) dup++;
+              seen.set(code, {
+                code, name: name || code, sr, channelType: ct,
+                channelDesc: kenhDesc || (ct === "TONT" ? "Quán nhậu" : "Tạp hóa"), district, tarCases: tc, tarHL: tarHL <= 0 ? tc * CASE_VOLUME : tarHL
+              });
+            }
+            const newLF = Array.from(seen.values());
+            if (!newLF.length) {
+              LOAD_REPORT.warn.push(`Listing Fee: sheet "${sL.trim()}" không đọc được dòng nào. Giữ nguyên dữ liệu cũ`);
+            } else {
+              LISTING_FEE = newLF;
+              const tont = newLF.filter(x => x.channelType === 'TONT').length;
+              LOAD_REPORT.info.push(`Listing Fee: ${newLF.length} điểm (${tont} TONT, ${newLF.length - tont} TOFT)`);
+            }
+            if (unknownSR.length) LOAD_REPORT.warn.push(`Listing Fee: ${unknownSR.length} dòng của SS Hồ Đức Lợi không nhận ra SR, đã bỏ (VD: ${unknownSR.slice(0, 3).join(', ')})`);
+            if (dup) LOAD_REPORT.warn.push(`Listing Fee: ${dup} mã điểm bị trùng, giữ dòng sau cùng`);
+            if (noTar) LOAD_REPORT.warn.push(`Listing Fee: ${noTar} điểm không đọc được Tar, dùng mức tối thiểu`);
+            if (otherTeam) LOAD_REPORT.info.push(`Listing Fee: bỏ qua ${otherTeam} dòng không thuộc team`);
           }
         }
 
@@ -3617,7 +3699,11 @@
         toggleAdminModal();
         if (btn) btn.textContent = "⚡ XÁC NHẬN CẬP NHẬT";
         updateLatestOrderDateBanner(); populateDateFilter(); renderAll();
-        showToast("Nạp file thành công!", "success");
+        if (LOAD_REPORT.info.length || LOAD_REPORT.warn.length) {
+          if (LOAD_REPORT.info.length) showToast("Nạp file thành công. " + LOAD_REPORT.info.join(' • '), "success", 7000);
+          LOAD_REPORT.warn.forEach(w => showToast(w, "error", 12000));
+          console.log('[LOAD_REPORT]', LOAD_REPORT);
+        } else showToast("Nạp file thành công!", "success");
       } catch (err) {
         showToast("Lỗi khi xử lý file: " + (err.message || err), "error");
         if (btn) btn.textContent = "⚡ XÁC NHẬN CẬP NHẬT";
