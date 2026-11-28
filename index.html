@@ -300,6 +300,8 @@
       </div>
     </div>
 
+    <button onclick="hdgOpen()" class="w-full mb-2.5 py-2.5 bg-gradient-to-r from-yellow-500 to-amber-600 active:scale-95 text-white rounded-xl text-xs font-black shadow-xs">📜 HĐ Gold – theo dõi chốt quý</button>
+
     <!-- BỘ LỌC THÁNG + VÒNG TRÒN DUNG LƯỢNG -->
     <div id="monthFilterContainer" class="bg-white rounded-2xl p-3 card-shadow border border-gray-100 mb-2.5">
       <div class="flex items-start gap-3">
@@ -1329,6 +1331,8 @@
       if (m) return ymOf(m[1], m[2]);
       m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
       if (m) return ymOf(m[3], m[2]);
+      m = t.match(/^(\d{4})[\/\-](\d{1,2})$/);
+      if (m) return ymOf(m[1], m[2]);
       return '';
     }
     function currentYM() { const d = new Date(); return ymOf(d.getFullYear(), d.getMonth() + 1); }
@@ -1741,9 +1745,9 @@
 
       (ING.secFiles || []).forEach(sf => {
         const g = groupRows(sf.sec, secYM), dom = domKey(g);
-        const out = spill(g, (sf.sec || []).length, 'sec', 'SEC-06');
+        const out = {}; Object.keys(g).forEach(k => { const ym = k || dom; if (ym) out[ym] = (out[ym] || []).concat(g[k]); });
         const pg = groupRows(sf.promo, p => ymFromDate(p.date || p.delivDate || p.orderDate));
-        Object.keys(out).forEach(ym => { P(ym).sec = out[ym]; P(ym).promo = pg[ym] || []; });
+        Object.keys(out).forEach(ym => { const sk = x => x.oc + '|' + x.product + '|' + x.pr + '|' + x.fr, prev = new Set((P(ym).sec || []).map(sk)); P(ym).sec = (P(ym).sec || []).concat(out[ym].filter(x => !x.oc || !prev.has(sk(x)))); P(ym).promo = (P(ym).promo || []).concat(pg[ym] || []); });
         if (pg[''] && dom && out[dom]) P(dom).promo = P(dom).promo.concat(pg['']);
       });
       if (ING.visit) {
@@ -1769,6 +1773,15 @@
       for (const ym of yms) {
         if (MONTH_META[ym] && !MONTH_META[ym].local && persist) await ensureMonthLoaded(ym, true);
         const s = MONTH_STORE[ym] || (MONTH_STORE[ym] = emptyMonth());
+        if (plan[ym].sec) {
+          const old = s.sec || [], legacy = !old.length || old.some(x => !x.oc);
+          if (!legacy) {
+            const sk = x => x.oc + '|' + x.product + '|' + x.pr + '|' + x.fr, pk = p => [p.date, p.outletCode, p.promoName, p.rewardItem, p.qty].join('|');
+            const seen = new Set(old.map(sk)), add = plan[ym].sec.filter(x => !seen.has(sk(x))), ps = new Set((s.promo || []).map(pk));
+            report.info.push(`SEC-06 ${ymLabel(ym)}: thêm ${add.length} dòng mới, bỏ ${plan[ym].sec.length - add.length} dòng trùng`);
+            plan[ym].sec = old.concat(add); plan[ym].promo = (s.promo || []).concat((plan[ym].promo || []).filter(p => !ps.has(pk(p))));
+          } else if (old.length) report.info.push(`SEC-06 ${ymLabel(ym)}: dữ liệu cũ chưa có mã đơn nên được thay bằng file mới (từ lần sau sẽ gộp tự động)`);
+        }
         Object.assign(s, plan[ym]);
         if (persist) await saveMonthToCloud(ym);
         else MONTH_META[ym] = { month: ym, counts: monthCounts(s), bytes: JSON.stringify(s).length, updated_at: '', local: true };
@@ -3818,7 +3831,7 @@
           }
           const h = (raw[hIdx] || []).map(v => String(v || '').trim().toLowerCase());
           let colProd = -1, colPromo = -1, colBrand = -1, colVol = -1, colQty = -1, colPrice = -1, colRev = -1, colSr = -1, colOCode = -1, colOName = -1;
-          let colOrderDate = -1, colDelivDate = -1;
+          let colOrderDate = -1, colDelivDate = -1, colCat = -1, colOrd = -1;
 
           h.forEach((hd, idx) => {
             if (hd === 'product' || hd.includes('tên sản phẩm')) colProd = idx;
@@ -3830,6 +3843,8 @@
             if (hd === 'revenue' || hd.includes('doanh thu')) colRev = idx;
             if (hd.includes('cvtcsr') || hd.includes('fullname') || hd === 'sr') colSr = idx;
             if (hd.includes('outletcode')) colOCode = idx;
+            if (hd === 'category') colCat = idx;
+            if (hd === 'ordercode') colOrd = idx;
             if (hd.includes('outletname')) colOName = idx;
             if (hd.includes('ordereddate') || hd === 'orderdate') colOrderDate = idx;
             if (hd.includes('deliverieddate') || hd.includes('deliverydate')) colDelivDate = idx;
@@ -3856,6 +3871,8 @@
               delivDate: delivDate || primaryDate,
               orderDate: orderDate || primaryDate,
               sr, code: ocode, name: oname,
+              oc: colOrd !== -1 ? String(row[colOrd] || '').trim() : '', pr: price,
+              fr: (colCat !== -1 && /free/i.test(String(row[colCat] || ''))) ? 1 : 0,
               brand: detectBrand(brand, prod),
               product: prod,
               category: (prod.toLowerCase().includes("huda") || prod.toLowerCase().includes("halida")) ? "Mainstream" : "Premium",
@@ -4253,5 +4270,213 @@
       XLSX.writeFile(wb, `${fn}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
   </script>
+<!-- ===== HĐ GOLD ===== -->
+<div id="hdgRoot" class="hidden fixed inset-0 z-[60] bg-gray-50 overflow-y-auto">
+  <div class="sticky top-0 z-10 bg-white border-b px-3 py-2 flex items-center gap-2">
+    <button onclick="hdgClose()" class="px-2.5 py-1.5 bg-gray-100 rounded-lg text-sm font-bold">←</button>
+    <div class="font-black text-gray-800 text-sm flex-1">📜 HĐ Gold – theo dõi chốt quý</div>
+  </div>
+  <div id="hdgBody" class="p-3 max-w-xl mx-auto"></div>
+  <input id="hdgFile" type="file" accept=".xlsx,.xls" class="hidden" onchange="hdgImport(this)">
+</div>
+<script>
+(function () {
+  const STD = 0.0792, $ = id => document.getElementById(id), AG = {};
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const f = n => (Math.round((n || 0) * 10) / 10).toLocaleString('vi-VN');
+  const isMgr = () => typeof isManagerVerified !== 'undefined' && isManagerVerified;
+  const mySR = () => (currentUser && currentUser.sr_key) || '';
+  const canEdit = h => isMgr() || h.sr === mySR();
+  const sh = m => m.slice(5) + '/' + m.slice(2, 4);
+  let H = [], V = [], S = { f: 'ALL', sr: 'ALL', q: '', open: null, edit: null, O: null, form: false };
+
+  // ---- quy tắc chia quý & kỳ hợp đồng ----
+  function split(A, t, q1) {
+    A = +A || 0; if (!A) return [0, 0, 0, 0];
+    if (+t === 12) { const b = Math.round(A / 4); return [b, b, b, A - 3 * b]; }
+    const a = (q1 != null && q1 !== '') ? +q1 : Math.round(A * 4 / 13 / 5) * 5;
+    const b = Math.round((A - a) / 3 / 5) * 5; return [a, b, b, A - a - 2 * b];
+  }
+  const addM = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; y += Math.floor((m - 1) / 12); m = (m - 1) % 12 + 1; return y + '-' + String(m).padStart(2, '0'); };
+  function periods(h) {
+    const L = +h.type === 13 ? [4, 3, 3, 3] : [3, 3, 3, 3]; let s = h.start;
+    return L.map((n, i) => { const e = addM(s, n - 1), p = { i, from: s, to: e, months: Array.from({ length: n }, (_, k) => addM(s, k)), P: (h.qp || [])[i] || 0, M: (h.qm || [])[i] || 0 }; s = addM(e, 1); return p; });
+  }
+  window.hdgCalc = { split, periods };
+
+  // ---- sản lượng két chuẩn theo outlet × tháng (bỏ Xuat Free; trả hàng tự trừ) ----
+  const cat = t => /huda/i.test(t) ? 'M' : (/tuborg|1664|carlsberg|somersby|pasteur/i.test(t) ? 'P' : '');
+  function agg(ym) {
+    const s = MONTH_STORE[ym]; if (!s) return null;
+    const k = ym + '|' + s._u + '|' + (s.sec || []).length; if (AG[ym] && AG[ym].k === k) return AG[ym];
+    const m = {}, other = {}; let leg = false;
+    (s.sec || []).forEach(x => {
+      if (!x.oc) leg = true; if (x.fr) return;
+      const c = cat((x.brand || '') + ' ' + (x.product || ''));
+      if (!c) { other[x.code] = (other[x.code] || 0) + (x.vol || 0) / STD; return; }
+      const o = m[x.code] || (m[x.code] = { P: 0, M: 0 }); o[c] += (x.vol || 0) / STD;
+    });
+    return (AG[ym] = { k, m, leg, other });
+  }
+  function view(h) {
+    const per = periods(h), now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    per.forEach(p => {
+      const [y, m] = p.to.split('-').map(Number), [fy, fm] = p.from.split('-').map(Number);
+      p.end = new Date(y, m, 0); p.beg = new Date(fy, fm - 1, 1); p.aP = 0; p.aM = 0; p.miss = []; p.leg = false;
+      p.months.forEach(ym => {
+        const a = MONTH_STORE[ym] && agg(ym);
+        if (!a) { if (p.beg <= t0) p.miss.push(ym); return; }
+        if (a.leg) p.leg = true; const o = a.m[h.code]; if (o) { p.aP += o.P; p.aM += o.M; }
+      });
+      p.left = Math.round((p.end - t0) / 864e5); p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
+      p.sP = Math.max(0, p.P - p.aP); p.sM = Math.max(0, p.M - p.aM); p.ok = !p.sP && !p.sM;
+    });
+    const cur = per.find(p => p.st === 'act') || per.find(p => p.st === 'wait') || per[per.length - 1];
+    return { per, cur, rank: cur.st === 'act' ? (cur.ok ? 1 : 0) : (cur.st === 'wait' ? 2 : 3) };
+  }
+
+  // ---- giao diện danh sách ----
+  const bar = (l, a, t, s, late) => {
+    if (!t) return ''; const pc = Math.max(0, Math.min(100, a / t * 100)), c = a >= t ? '#16a34a' : (late ? '#dc2626' : '#f59e0b');
+    return `<div class="mt-1.5"><div class="flex justify-between text-[11px]"><b>${l}</b><span>${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b></span></div><div class="h-2 rounded bg-gray-100 mt-0.5"><div class="h-2 rounded" style="width:${pc}%;background:${c}"></div></div></div>`;
+  };
+  function R() {
+    if (S.form) return;
+    V = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map((h, i) => Object.assign({ h }, view(h)));
+    const q = stripVN(S.q);
+    V = V.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
+    V.sort((a, b) => a.rank - b.rank || a.cur.left - b.cur.left);
+    const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${S.f === k ? 'bg-blue-600 text-white' : 'bg-white border text-gray-600'}">${t}</button>`;
+    let h = `<div class="flex gap-1.5 mb-2"><button onclick="hdgForm()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2 px-3 bg-gray-200 rounded-xl text-xs font-bold">⬇ Mẫu</button></div>`;
+    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border rounded-lg px-2 py-1.5 text-xs mb-2 bg-white"><option value="ALL">Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="Tìm mã / tên outlet…" class="w-full border rounded-lg px-3 py-2 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
+    if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
+    V.forEach((v, i) => {
+      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15;
+      const badge = c.st === 'act' ? `<span class="text-[11px] font-black ${c.ok ? 'text-green-600' : (late ? 'text-red-600' : 'text-amber-600')}">${c.ok ? '✔ Đạt' : 'còn ' + c.left + ' ngày'}</span>` : `<span class="text-[11px] font-bold text-gray-400">${c.st === 'wait' ? 'chưa tới kỳ' : 'đã hết kỳ'}</span>`;
+      h += `<div onclick="hdgTog(${i})" class="bg-white rounded-2xl p-3 border mb-2 shadow-sm"><div class="flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div></div>${badge}</div><div class="text-[11px] text-gray-500 mt-1">Quý ${c.i + 1} (${sh(c.from)} → ${sh(c.to)}) · chốt ${String(c.end.getDate()).padStart(2, '0')}/${sh(c.to)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
+      const warn = [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
+      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-1.5">⚠ ${warn.join(' · ')}</div>`;
+      if (o) {
+        h += '<div class="mt-2 border-t pt-2 text-[11px] space-y-1">' + v.per.map(p => `<div class="flex justify-between ${p === c ? 'font-bold' : ''}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + `<div class="text-gray-400">Giá trị HĐ: ${f(v.h.val)} · CPC P ${f(v.h.cP)} / M ${f(v.h.cM)}</div>`;
+        if (canEdit(v.h)) h += `<div class="flex gap-2 pt-1"><button onclick="event.stopPropagation();hdgForm(${i})" class="flex-1 py-1.5 bg-blue-50 text-blue-700 rounded-lg font-bold">Sửa</button><button onclick="event.stopPropagation();hdgDel(${i})" class="flex-1 py-1.5 bg-red-50 text-red-600 rounded-lg font-bold">Xóa</button></div>`;
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+    $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder^="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
+  }
+  window.hdgSet = (k, v, foc) => { S[k] = v; S._focus = foc; R(); };
+  window.hdgTog = i => { const k = V[i].h.code + V[i].h.start; S.open = S.open === k ? null : k; R(); };
+
+  // ---- tải / lưu (mỗi HĐ 1 dòng riêng trên Cloud để nhiều người nhập không ghi đè nhau) ----
+  const hid = h => 'HDG-' + h.code + '-' + h.start;
+  async function save(h, old) {
+    await sbPost({ id: hid(h), master: { hdg: h }, sec: [], promo: [], updated_at: new Date().toLocaleString('vi-VN') });
+    if (old && hid(old) !== hid(h)) await sbDeleteRow(hid(old));
+  }
+  async function load() {
+    $('hdgBody').innerHTML = '<p class="p-6 text-center text-sm text-gray-400">Đang tải HĐ…</p>';
+    try { const r = await sbGet('sales_data?id=like.HDG-*&select=id,master'); H = (r || []).map(x => x.master && x.master.hdg).filter(Boolean); }
+    catch (e) { showToast('Không tải được HĐ: ' + e.message, 'error'); H = []; }
+    const need = new Set(); H.forEach(h => periods(h).forEach(p => p.months.forEach(m => { if (MONTH_META[m]) need.add(m); })));
+    for (const m of need) { try { await ensureMonthLoaded(m); } catch (e) { } }
+    R();
+  }
+  window.hdgOpen = () => { S.form = false; S.O = null; $('hdgRoot').classList.remove('hidden'); document.body.style.overflow = 'hidden'; load(); };
+  window.hdgClose = () => { $('hdgRoot').classList.add('hidden'); document.body.style.overflow = ''; };
+  window.hdgDel = async i => {
+    const h = V[i].h; if (!confirm('Xóa HĐ ' + (h.name || h.code) + '?')) return;
+    try { await sbDeleteRow(hid(h)); H = H.filter(x => hid(x) !== hid(h)); showToast('Đã xóa HĐ'); R(); } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  // ---- form thêm / sửa ----
+  function outlets() {
+    if (S.O) return S.O; const m = {};
+    Object.keys(MONTH_STORE).forEach(ym => (MONTH_STORE[ym].sec || []).forEach(x => { if (x.code && !m[x.code]) m[x.code] = { code: x.code, name: x.name, sr: x.sr }; }));
+    return (S.O = Object.values(m).sort((a, b) => ((b.sr === mySR()) - (a.sr === mySR())) || a.name.localeCompare(b.name)));
+  }
+  window.hdgForm = i => {
+    const e = i == null ? null : V[i].h; S.edit = e; S.form = true;
+    const h = e || { code: '', name: '', sr: mySR(), start: currentYM(), type: 12, val: '', aP: '', aM: '', cP: '', cM: '', qp: [], qm: [] };
+    const inp = (id, v, t, ph) => `<input id="${id}" type="${t || 'number'}" inputmode="${t ? 'text' : 'decimal'}" value="${esc(v)}" placeholder="${ph || ''}" class="w-full border rounded-lg px-2 py-1.5 text-sm">`;
+    const lab = t => `<label class="text-[11px] font-bold text-gray-500 block mb-0.5 mt-2">${t}</label>`;
+    const qs = k => [0, 1, 2, 3].map(j => `<div>${`<div class="text-[10px] text-gray-400">Q${j + 1}</div>`}<input id="hQ${k}${j}" type="number" inputmode="decimal" value="${(h['q' + k.toLowerCase()] || [])[j] || ''}" ${j === 0 ? 'oninput="hdgAuto(1)"' : 'oninput="hdgSum()"'} class="w-full border rounded-lg px-1.5 py-1.5 text-sm"></div>`).join('');
+    $('hdgBody').innerHTML = `<div class="bg-white rounded-2xl p-3 border"><div class="font-black text-sm mb-1">${e ? 'Sửa HĐ' : 'Thêm HĐ Gold'}</div>
+      ${lab('Tìm outlet (mã hoặc tên) rồi chọn trong danh sách')}<input id="hS" oninput="hdgSug()" placeholder="Gõ mã / tên outlet…" class="w-full border rounded-lg px-2 py-1.5 text-sm"><div id="hSug" class="max-h-44 overflow-y-auto border rounded-lg mt-1 text-xs"></div>
+      <div class="grid grid-cols-2 gap-2">${`<div>${lab('Mã outlet')}${inp('hC', h.code, 'text')}</div><div>${lab('Tên outlet')}${inp('hN', h.name, 'text')}</div>`}</div>
+      <div class="text-[10px] text-gray-400 mt-0.5">Gợi ý lấy từ các tháng đang chọn; không thấy outlet thì gõ tay mã và tên.</div>
+      ${isMgr() ? lab('SR phụ trách') + `<select id="hSR" class="w-full border rounded-lg px-2 py-1.5 text-sm">${TEAM_SRS.map(k => `<option value="${esc(k)}" ${h.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>` : ''}
+      <div class="grid grid-cols-2 gap-2"><div>${lab('Tháng bắt đầu')}<input id="hSt" type="month" value="${h.start}" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div><div>${lab('Loại HĐ')}<select id="hT" onchange="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"><option value="12" ${+h.type === 12 ? 'selected' : ''}>12 tháng</option><option value="13" ${+h.type === 13 ? 'selected' : ''}>13 tháng (quý đầu 4 tháng)</option></select></div></div>
+      ${lab('Giá trị HĐ của quán (VNĐ)')}${inp('hV', h.val)}
+      <div class="grid grid-cols-2 gap-2"><div>${lab('Target năm Premium (két)')}<input id="hAP" type="number" inputmode="decimal" value="${esc(h.aP)}" oninput="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div><div>${lab('Target năm Mainstream (két)')}<input id="hAM" type="number" inputmode="decimal" value="${esc(h.aM)}" oninput="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div>
+      <div>${lab('CPC Premium (đ/két)')}${inp('hCP', h.cP)}</div><div>${lab('CPC Mainstream (đ/két)')}${inp('hCM', h.cM)}</div></div>
+      ${lab('Chỉ tiêu từng quý – Premium')}<div class="grid grid-cols-4 gap-1.5">${qs('P')}</div><div id="hSumP" class="text-[10px] mt-0.5"></div>
+      ${lab('Chỉ tiêu từng quý – Mainstream')}<div class="grid grid-cols-4 gap-1.5">${qs('M')}</div><div id="hSumM" class="text-[10px] mt-0.5"></div>
+      <div class="text-[10px] text-gray-400 mt-1">HĐ 12 tháng: chia đều 4 quý. HĐ 13 tháng: nhập Q1, 3 quý sau tự chia phần còn lại (làm tròn 5, quý cuối nhận phần dư). Có thể sửa từng quý.</div>
+      <div class="flex gap-2 mt-3"><button onclick="hdgCancel()" class="flex-1 py-2 bg-gray-100 rounded-xl text-sm font-bold">Hủy</button><button onclick="hdgSave()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold">Lưu HĐ</button></div></div>`;
+    window.hdgSug(); window.hdgSum();
+  };
+  window.hdgCancel = () => { S.form = false; R(); };
+  window.hdgSug = () => {
+    const q = stripVN($('hS').value), l = outlets().filter(o => !q || stripVN(o.code + ' ' + o.name).includes(q)).slice(0, 40);
+    $('hSug').innerHTML = l.length ? l.map(o => `<div onclick="hdgPick('${esc(o.code)}')" class="px-2 py-1.5 border-b active:bg-blue-50"><b>${esc(o.name)}</b> <span class="text-gray-400">${esc(o.code)} · ${esc(TEAM_SR_MAP[o.sr] || o.sr)}</span></div>`).join('') : '<div class="p-2 text-gray-400">Không thấy – gõ tay mã và tên bên dưới</div>';
+  };
+  window.hdgPick = c => { const o = outlets().find(x => x.code === c); if (o) { $('hC').value = o.code; $('hN').value = o.name; } };
+  window.hdgAuto = fromQ1 => {
+    const t = +$('hT').value;
+    ['P', 'M'].forEach(k => {
+      const A = +$('hA' + k).value || 0; if (fromQ1 && t !== 13) return;
+      const q = split(A, t, fromQ1 ? $('hQ' + k + '0').value : null); q.forEach((v, j) => { $('hQ' + k + j).value = A ? v : ''; });
+    }); window.hdgSum();
+  };
+  window.hdgSum = () => ['P', 'M'].forEach(k => {
+    const A = +$('hA' + k).value || 0, s = [0, 1, 2, 3].reduce((a, j) => a + (+$('hQ' + k + j).value || 0), 0);
+    $('hSum' + k).innerHTML = (A || s) ? `Tổng 4 quý: <b style="color:${!A || s === A ? '#16a34a' : '#dc2626'}">${f(s)}</b>${A && s !== A ? ' ≠ target năm ' + f(A) : ''}` : '';
+  });
+  window.hdgSave = async () => {
+    const g = id => ($(id) ? $(id).value : ''), n = id => +g(id) || 0, code = g('hC').trim(), start = g('hSt');
+    if (!code || !/^\d{4}-\d{2}$/.test(start)) return showToast('Cần mã outlet và tháng bắt đầu', 'error');
+    const qp = [0, 1, 2, 3].map(j => n('hQP' + j)), qm = [0, 1, 2, 3].map(j => n('hQM' + j));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    if (!sum(qp) && !sum(qm)) return showToast('Nhập target năm hoặc chỉ tiêu quý', 'error');
+    const h = { code, name: g('hN').trim() || code, sr: isMgr() ? g('hSR') : mySR(), start, type: +g('hT'), val: n('hV'), aP: n('hAP') || sum(qp), aM: n('hAM') || sum(qm), cP: n('hCP'), cM: n('hCM'), qp, qm, by: currentUser && currentUser.fullname };
+    if (!h.sr) return showToast('Thiếu SR phụ trách', 'error');
+    if (H.some(x => hid(x) === hid(h) && (!S.edit || hid(S.edit) !== hid(h))) && !confirm('Đã có HĐ cùng outlet và tháng bắt đầu. Ghi đè?')) return;
+    try { await save(h, S.edit); H = H.filter(x => hid(x) !== hid(h) && (!S.edit || hid(x) !== hid(S.edit))).concat(h); S.form = false; S.O = null; showToast('Đã lưu HĐ'); await load(); }
+    catch (e) { showToast('Lưu lỗi: ' + e.message, 'error'); }
+  };
+
+  // ---- file mẫu & tải file HĐ ----
+  window.hdgTpl = () => {
+    const ws = XLSX.utils.aoa_to_sheet([['Mã outlet', 'Tên outlet', 'SR (tên đầy đủ)', 'Tháng bắt đầu (MM/YYYY)', 'Loại (12 hoặc 13)', 'Giá trị HĐ', 'Target năm Premium', 'Target năm Mainstream', 'CPC Premium', 'CPC Mainstream', 'P Q1', 'P Q2', 'P Q3', 'P Q4', 'M Q1', 'M Q2', 'M Q3', 'M Q4']]);
+    const gd = XLSX.utils.aoa_to_sheet([['Mỗi dòng = 1 HĐ. Cột K-R (chỉ tiêu quý) để trống thì app tự chia: 12 tháng chia đều; 13 tháng quý đầu = 4/13 target năm.'], ['Target không có thì để 0. Trùng mã outlet + tháng bắt đầu sẽ được cập nhật, không tạo thêm.'], ['SR nhập file chỉ lưu được HĐ của chính mình.']]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'HD_Gold'); XLSX.utils.book_append_sheet(wb, gd, 'Huong_dan'); XLSX.writeFile(wb, 'HD_Gold_mau.xlsx');
+  };
+  const pm = v => {
+    if (v == null || v === '') return ''; if (typeof v === 'number' && v > 30000) return ymFromDate(parseExcelDate(v));
+    const s = String(v).trim(); let m = s.match(/^(\d{1,2})[\/\-](\d{4})$/); if (m) return ymOf(m[2], m[1]);
+    m = s.match(/^(\d{4})[\/\-](\d{1,2})$/); return m ? ymOf(m[1], m[2]) : ymFromDate(s);
+  };
+  window.hdgImport = async inp => {
+    const file = inp.files[0]; inp.value = ''; if (!file) return; let add = 0, upd = 0, bad = 0;
+    try {
+      const wb = XLSX.read(await file.arrayBuffer()), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      for (const r of rows) {
+        const code = String(r[0] || '').trim(); if (!code || /^ma\s/.test(stripVN(code) + ' ')) continue;
+        const n = i => +r[i] || 0, start = pm(r[3]), type = +r[4] === 13 ? 13 : 12, sr = isMgr() ? resolveSR(r[2]) : mySR();
+        if (!start || !sr) { bad++; continue; }
+        const aP = n(6), aM = n(7); let qp = [10, 11, 12, 13].map(n), qm = [14, 15, 16, 17].map(n);
+        if (!qp.some(Boolean)) qp = split(aP, type); if (!qm.some(Boolean)) qm = split(aM, type);
+        const h = { code, name: String(r[1] || code).trim(), sr, start, type, val: n(5), aP: aP || qp.reduce((a, b) => a + b, 0), aM: aM || qm.reduce((a, b) => a + b, 0), cP: n(8), cM: n(9), qp, qm, by: currentUser && currentUser.fullname };
+        H.some(x => hid(x) === hid(h)) ? upd++ : add++; await save(h);
+      }
+      showToast(`Thêm ${add}, cập nhật ${upd}${bad ? ', lỗi ' + bad + ' dòng (thiếu tháng/SR)' : ''}`, bad ? 'error' : 'success', 4000);
+    } catch (e) { showToast('Lỗi file: ' + e.message, 'error'); }
+    load();
+  };
+})();
+</script>
+
 </body>
 </html>
