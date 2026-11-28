@@ -4324,14 +4324,14 @@
       });
       p.left = Math.round((p.end - t0) / 864e5); p.until = Math.round((p.beg - t0) / 864e5);
       p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
-      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10); p.ok = !p.sP && !p.sM;
+      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10); p.mW = p.P > 0 && p.sM > 0; p.ok = p.P > 0 ? !p.sP : !p.sM;
     });
     const cur = per.find(p => p.st === 'act') || per.find(p => p.st === 'wait') || per[per.length - 1];
     return { per, cur, rank: cur.st === 'act' ? (cur.ok ? 1 : 0) : (cur.st === 'wait' ? 2 : 3) };
   }
 
   // ---- giao diện danh sách ----
-  const RED = '#dc2626', ORG = '#f97316', AMB = '#f59e0b', GRN = '#16a34a', GRY = '#9ca3af', IND = '#6366f1';
+  const RED = '#dc2626', ORG = '#f97316', AMB = '#d97706', GRN = '#16a34a', GRY = '#9ca3af', IND = '#6366f1';
   const tone = c => (c.st === 'end' || c.left <= 7) ? RED : (c.left <= 15 ? ORG : AMB);
   const leftTxt = c => c.left <= 0 ? 'hôm nay' : 'còn ' + c.left + ' ngày';
   const gkey = c => c.st === 'act' ? 'A' + c.end.getTime() : (c.st === 'wait' ? 'W' : 'E');
@@ -4339,14 +4339,16 @@
   const gcol = c => c.st === 'act' ? tone(c) : (c.st === 'wait' ? IND : GRY);
   const gorder = v => ({ A: 0, W: 1, E: 2 })[gkey(v.cur)[0]] * 1e15 + (v.cur.st === 'act' ? v.cur.end.getTime() : 0);
   const cnt = (b, o) => (b ? `<b style="color:${RED}">${b} thiếu</b>` : '') + (b && o ? ' · ' : '') + (o ? `<b style="color:${GRN}">${o} đạt</b>` : '');
+  // chỉ tiêu chính = Premium (HĐ không có Premium thì lấy Mainstream)
+  const pri = c => c.P > 0 ? { k: 'Premium', a: c.aP, t: c.P, s: c.sP } : { k: 'Mainstream', a: c.aM, t: c.M, s: c.sM };
+  const pctOf = (a, t) => t > 0 ? Math.round(a / t * 100) : 0;
+  const pcol = (pc, c) => pc >= 100 ? GRN : tone(c);
 
-  // 1 chỉ tiêu: đạt thì 1 dòng gọn, thiếu thì có thanh tiến độ + nhịp cần bán mỗi ngày
-  const meter = (l, a, t, s, col, perDay) => {
-    if (!t) return '';
-    if (!s) return `<div class="flex justify-between text-[11px] mt-2"><b class="text-gray-600">${l}</b><span class="font-bold" style="color:${GRN}">✓ ${f(a)}/${f(t)}</span></div>`;
-    const pc = Math.max(0, Math.min(100, a / t * 100));
-    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px] gap-2"><b class="text-gray-700">${l}</b><span class="text-gray-500 text-right">${f(a)}/${f(t)} · <b style="color:${col}">thiếu ${f(s)}</b>${perDay ? ` · ~${f(perDay)}/ngày` : ''}</span></div><div class="h-2 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${col}"></div></div></div>`;
+  const ring = (pct, col, size, label) => {
+    const r = 20, C = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct)), fs = size > 44 ? 13 : 10.5;
+    return `<div class="relative shrink-0" style="width:${size}px;height:${size}px"><svg viewBox="0 0 48 48" class="w-full h-full" style="transform:rotate(-90deg)"><circle cx="24" cy="24" r="${r}" fill="none" stroke="#eef0f3" stroke-width="5"/>${p > 0 ? `<circle cx="24" cy="24" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * p / 100).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><span class="absolute inset-0 flex items-center justify-center font-black" style="font-size:${fs}px;color:${col}">${label != null ? label : pct + '%'}</span></div>`;
   };
+  const mStrip = c => (c.st !== 'wait' && c.P > 0 && c.mW) ? `<div class="px-3 py-1.5 text-[11px] flex items-start gap-1.5" style="background:#fffbeb;color:#92400e;border-top:1px solid #fde68a"><span>⚠</span><span>Mainstream chưa đạt: <b>${f(c.aM)}/${f(c.M)}</b> két · thiếu <b>${f(c.sM)}</b></span></div>` : '';
   const eqGrid = s => '<div class="grid grid-cols-2 gap-1.5 mt-1.5">' + PACKS.map(([n, k]) => `<div class="bg-white rounded-lg border border-amber-100 px-2 py-1 flex justify-between gap-1"><span class="text-gray-500">${n}</span><b>${Math.ceil(s / k).toLocaleString('vi-VN')} thùng</b></div>`).join('') + '</div>';
   const warnOf = c => [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
 
@@ -4374,56 +4376,59 @@
   }
 
   function card(v, i) {
-    const c = v.cur, h = v.h, open = S.open === h.code + h.start, d = c.left + 1, w = warnOf(c);
+    const c = v.cur, h = v.h, open = S.open === h.code + h.start, d = c.left + 1, w = warnOf(c), p = pri(c), pc = pctOf(p.a, p.t);
     const ico = w.length ? ' <span class="text-red-500 text-[11px]">⚠</span>' : '';
-    const nm = esc(h.name || h.code), arrow = `<span class="text-[10px] text-gray-300 shrink-0">${open ? '▲' : '▼'}</span>`;
-    const box = (col, inner) => `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-2" style="border-left:4px solid ${col}">${inner}${open ? detail(v, i) : ''}</div>`;
+    const nm = esc(h.name || h.code), arrow = `<span class="text-[10px] text-gray-300 shrink-0 self-start mt-1">${open ? '▲' : '▼'}</span>`;
+    const meta = `${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · Q${c.i + 1} · HĐ ${h.type} tháng`;
+    const box = inner => `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-2.5">${inner}${mStrip(c)}${open ? detail(v, i) : ''}</div>`;
     if (c.st !== 'wait' && c.ok) {
-      const sums = [c.P ? `P ${f(c.aP)}/${f(c.P)}` : '', c.M ? `M ${f(c.aM)}/${f(c.M)}` : ''].filter(Boolean).join(' · ');
-      return box(GRN, `<div onclick="hdgTog(${i})" class="px-3 py-2.5 flex items-center gap-2"><span style="color:${GRN}" class="font-black">✓</span><span class="font-bold text-[13px] text-gray-800 truncate flex-1">${nm}${ico}</span><span class="text-[11px] text-gray-500 shrink-0">${sums}</span>${arrow}</div>`);
+      return box(`<div onclick="hdgTog(${i})" class="px-3 py-2.5 flex items-center gap-3">${ring(pc, GRN, 44)}<div class="flex-1 min-w-0"><div class="font-extrabold text-[14px] text-gray-800 truncate">${nm}${ico}</div><div class="text-[10px] text-gray-400 truncate">${meta}</div></div><div class="text-right shrink-0"><div class="text-[11px] font-black" style="color:${GRN}">✓ Đạt ${p.k === 'Premium' ? 'Premium' : 'Mainstream'}</div><div class="text-[10px] text-gray-500">${f(p.a)}/${f(p.t)} két</div></div>${arrow}</div>`);
     }
-    const col = c.st === 'wait' ? IND : tone(c);
-    const badge = c.st === 'wait' ? `Sau ${c.until} ngày` : (c.st === 'end' ? 'Chưa đạt' : `Thiếu ${f(c.sP + c.sM)}`);
-    let body = '';
-    if (c.st === 'wait') body = `<div class="text-[11px] mt-2" style="color:${IND}">Bắt đầu ${dm(c.beg)} · chỉ tiêu P ${f(c.P)} · M ${f(c.M)}</div>`;
-    else body = meter('Premium', c.aP, c.P, c.sP, col, c.st === 'act' ? c.sP / d : 0) + meter('Mainstream', c.aM, c.M, c.sM, col, c.st === 'act' ? c.sM / d : 0);
-    return box(col, `<div onclick="hdgTog(${i})" class="px-3 py-2.5"><div class="flex items-center gap-2"><div class="font-black text-[14px] text-gray-800 truncate flex-1">${nm}${ico}</div><span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold shrink-0" style="background:${col}1f;color:${col}">${badge}</span>${arrow}</div><div class="text-[10px] text-gray-400 truncate">${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · Q${c.i + 1} · HĐ ${h.type} tháng</div>${body}</div>`);
+    if (c.st === 'wait') {
+      return box(`<div onclick="hdgTog(${i})" class="px-3 py-3 flex items-center gap-3">${ring(0, IND, 52, 'Q' + (c.i + 1))}<div class="flex-1 min-w-0"><div class="font-extrabold text-[14px] text-gray-800 truncate">${nm}${ico}</div><div class="text-[10px] text-gray-400 truncate">${meta}</div><div class="text-[11px] mt-1.5" style="color:${IND}">Bắt đầu ${dm(c.beg)} (sau ${c.until} ngày) · chỉ tiêu P ${f(c.P)} · M ${f(c.M)}</div></div>${arrow}</div>`);
+    }
+    const col = tone(c);
+    return box(`<div onclick="hdgTog(${i})" class="px-3 py-3 flex items-center gap-3">${ring(pc, col, 52)}<div class="flex-1 min-w-0"><div class="font-extrabold text-[14px] text-gray-800 truncate">${nm}${ico}</div><div class="text-[10px] text-gray-400 truncate">${meta}</div><div class="mt-1.5 flex justify-between items-baseline gap-2 text-[11px]"><span class="text-gray-500">${p.k} <b class="text-gray-800">${f(p.a)}/${f(p.t)}</b> két</span><span class="text-right"><b style="color:${col}">thiếu ${f(p.s)}</b>${c.st === 'act' ? ` · ~${f(p.s / d)}/ngày` : ''}</span></div></div>${arrow}</div>`);
   }
 
   function R() {
     if (S.form) return;
     const base = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map(h => Object.assign({ h }, view(h)));
-    const q = stripVN(S.q), gs = {};
-    base.forEach(v => { const k = gkey(v.cur), G = gs[k] || (gs[k] = { k, c: v.cur, n: 0, bad: 0, ok: 0 }); G.n++; if (v.cur.st !== 'wait') v.cur.ok ? G.ok++ : G.bad++; });
+    const q = stripVN(S.q), gs = {}; let sa = 0, st = 0;
+    base.forEach(v => {
+      const c = v.cur, k = gkey(c), G = gs[k] || (gs[k] = { k, c, n: 0, bad: 0, ok: 0, a: 0, t: 0 }); G.n++;
+      if (c.st !== 'wait') { c.ok ? G.ok++ : G.bad++; const p = pri(c); G.a += p.a; G.t += p.t; sa += p.a; st += p.t; }
+    });
     const gl = Object.values(gs).sort((a, b) => gorder({ cur: a.c }) - gorder({ cur: b.c })), gSel = gs[S.g] ? S.g : 'ALL';
     const nBad = base.filter(v => v.rank === 0).length, nOk = base.filter(v => v.rank === 1).length;
     V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (gSel === 'ALL' || gkey(v.cur) === gSel) && (S.f === 'ALL' || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
-    const gap = v => v.cur.st === 'act' ? v.cur.sP + v.cur.sM : 0;
+    const gap = v => v.cur.st === 'act' ? pri(v.cur).s : 0;
     V.sort((a, b) => gorder(a) - gorder(b) || (a.cur.ok ? 1 : 0) - (b.cur.ok ? 1 : 0) || gap(b) - gap(a) || String(a.h.name).localeCompare(String(b.h.name)));
 
     const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold ${S.f === k ? 'bg-[#1F4E79] text-white' : 'bg-white border border-gray-200 text-gray-600'}">${t}</button>`;
     let h = `<div class="flex gap-1.5 mb-2.5"><button onclick="hdgForm()" class="flex-1 py-2.5 bg-[#1F4E79] text-white rounded-xl text-xs font-bold active:scale-95">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2.5 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold active:scale-95">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2.5 px-3 bg-gray-200 rounded-xl text-xs font-bold active:scale-95">⬇ Mẫu</button></div>`;
     if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2.5 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
 
-    // thanh tổng quan: tổng số HĐ + mỗi mốc chốt 1 thẻ (chạm để lọc)
+    // thanh tổng quan: tổng số HĐ + % Premium + mỗi mốc chốt 1 thẻ (chạm để lọc)
     if (base.length) {
-      h += `<div class="flex items-baseline justify-between mb-1.5 px-1"><div class="text-sm font-black text-gray-800">Tổng ${base.length} HĐ Gold</div><div class="text-[11px]">${cnt(nBad, nOk) || '<span class="text-gray-400">chưa tới kỳ</span>'}</div></div>`;
-      h += `<div class="grid gap-2 mb-3" style="grid-template-columns:repeat(${Math.min(gl.length, 3)},minmax(0,1fr))">` + gl.map(G => {
-        const on = gSel === G.k, col = gcol(G.c);
-        return `<button onclick="hdgGrp('${G.k}')" class="text-left rounded-2xl p-2.5 bg-white active:scale-95 transition-all" style="border:2px solid ${on ? col : '#e5e7eb'};${on ? `background:${col}12` : ''}"><div class="text-[11px] font-black text-gray-800 truncate"><span style="color:${col}">●</span> ${gname(G.c)}</div><div class="text-[10px] text-gray-400 truncate">${G.k[0] === 'A' ? leftTxt(G.c) : '&nbsp;'}</div><div class="text-xl font-black text-gray-900 leading-tight">${G.n}<span class="text-[11px] font-bold text-gray-400"> HĐ</span></div><div class="text-[10px] truncate">${cnt(G.bad, G.ok) || '&nbsp;'}</div></button>`;
-      }).join('') + '</div>';
+      const tp = pctOf(sa, st);
+      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3 mb-3"><div class="flex items-center justify-between"><div><div class="text-[11px] font-bold text-gray-400">TỔNG HĐ GOLD</div><div class="text-2xl font-black text-gray-900 leading-tight">${base.length}<span class="text-xs font-bold text-gray-400"> HĐ</span></div><div class="text-[11px] mt-0.5">${cnt(nBad, nOk) || '<span class="text-gray-400">chưa tới kỳ</span>'}</div></div>${st > 0 ? `<div class="text-right"><div class="text-[11px] font-bold text-gray-400">PREMIUM HOÀN THÀNH</div><div class="text-2xl font-black leading-tight" style="color:${tp >= 100 ? GRN : '#1F4E79'}">${tp}%</div><div class="text-[10px] text-gray-400">${f(sa)}/${f(st)} két</div></div>` : ''}</div>`;
+      h += `<div class="grid gap-2 mt-3" style="grid-template-columns:repeat(${Math.min(gl.length, 3)},minmax(0,1fr))">` + gl.map(G => {
+        const on = gSel === G.k, col = gcol(G.c), gp = pctOf(G.a, G.t);
+        return `<button onclick="hdgGrp('${G.k}')" class="text-left rounded-xl p-2 active:scale-95 transition-all" style="border:2px solid ${on ? col : '#eef0f3'};background:${on ? col + '12' : '#fafafa'}"><div class="text-[11px] font-black text-gray-800 truncate"><span style="color:${col}">●</span> ${gname(G.c)}</div><div class="text-[10px] text-gray-400 truncate">${G.k[0] === 'A' ? leftTxt(G.c) : '&nbsp;'}</div><div class="text-base font-black text-gray-900 leading-tight mt-0.5">${G.n}<span class="text-[10px] font-bold text-gray-400"> HĐ</span></div><div class="text-[10px] truncate">${cnt(G.bad, G.ok) || '&nbsp;'}</div>${G.t > 0 ? `<div class="flex items-center gap-1 mt-1"><div class="flex-1 h-1.5 rounded-full bg-gray-200 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, gp)}%;background:${gp >= 100 ? GRN : col}"></div></div><b class="text-[10px]" style="color:${gp >= 100 ? GRN : col}">${gp}%</b></div>` : ''}</button>`;
+      }).join('') + '</div></div>';
     }
-    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-1 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SHORT', 'Còn thiếu (' + nBad + ')')}${chip('OK', 'Đã đạt (' + nOk + ')')}</div>`;
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-1 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SHORT', 'Chưa đạt Premium (' + nBad + ')')}${chip('OK', 'Đã đạt (' + nOk + ')')}</div>`;
     if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào phù hợp. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
 
-    // danh sách gom theo mốc chốt; mỗi nhóm 1 tiêu đề, quán thiếu nhiều xếp trên, quán đã đạt xếp dưới
-    const vc = {}; V.forEach(v => { const k = gkey(v.cur), G = vc[k] || (vc[k] = { bad: 0, ok: 0, n: 0 }); G.n++; if (v.cur.st !== 'wait') v.cur.ok ? G.ok++ : G.bad++; });
+    // danh sách gom theo mốc chốt; mỗi nhóm 1 tiêu đề, quán chưa đạt xếp trên, quán đã đạt xếp dưới
+    const vc = {}; V.forEach(v => { const c = v.cur, k = gkey(c), G = vc[k] || (vc[k] = { bad: 0, ok: 0, n: 0, a: 0, t: 0 }); G.n++; if (c.st !== 'wait') { c.ok ? G.ok++ : G.bad++; const p = pri(c); G.a += p.a; G.t += p.t; } });
     let last = '';
     V.forEach((v, i) => {
       const k = gkey(v.cur);
       if (k !== last) {
-        last = k; const G = vc[k], col = gcol(v.cur);
-        h += `<div class="flex items-center justify-between mt-4 mb-2 px-1"><div class="text-xs font-black text-gray-800"><span style="color:${col}">●</span> ${gname(v.cur)}${v.cur.st === 'act' ? ` <span class="font-bold" style="color:${col}">· ${leftTxt(v.cur)}</span>` : ''}</div><div class="text-[10px]"><span class="text-gray-500">${G.n} HĐ</span>${cnt(G.bad, G.ok) ? ' · ' + cnt(G.bad, G.ok) : ''}</div></div>`;
+        last = k; const G = vc[k], col = gcol(v.cur), gp = pctOf(G.a, G.t);
+        h += `<div class="flex items-center justify-between mt-4 mb-2 px-1"><div class="text-xs font-black text-gray-800"><span style="color:${col}">●</span> ${gname(v.cur)}${v.cur.st === 'act' ? ` <span class="font-bold" style="color:${col}">· ${leftTxt(v.cur)}</span>` : ''}</div><div class="text-[10px] text-gray-500">${G.n} HĐ${cnt(G.bad, G.ok) ? ' · ' + cnt(G.bad, G.ok) : ''}${G.t > 0 ? ` · Premium <b class="text-gray-700">${gp}%</b>` : ''}</div></div>`;
       }
       h += card(v, i);
     });
