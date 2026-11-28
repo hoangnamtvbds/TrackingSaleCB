@@ -316,7 +316,6 @@
         </div>
         <button id="btnStorageRing" onclick="openStorageModal()" class="shrink-0 flex flex-col items-center cursor-pointer active:scale-95 transition-all" title="Dung lượng dữ liệu đã dùng"></button>
       </div>
-      <div id="monthNote" class="hidden mt-2 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[10px] text-amber-900 leading-snug"></div>
     </div>
 
     <!-- BỘ LỌC TÊN SR -->
@@ -1579,18 +1578,6 @@
       }).join('') : '<span class="text-[11px] text-gray-400 italic">Chưa có dữ liệu tháng nào</span>';
       const sel = SELECTED_MONTHS.filter(m => MONTH_META[m]).sort();
       setText('monthModeHint', sel.length > 1 ? `Đang xem ${sel.length} tháng (cộng dồn)` : '');
-      const note = document.getElementById('monthNote');
-      if (note) {
-        const lines = [];
-        if (sel.length > 1) lines.push(`Xem ${sel.length} tháng (${sel.map(ymLabel).join(' + ')}): số bán, mục tiêu Display/Listing Fee và KPI FIT-10 được <b>cộng dồn</b>; Chụp TB hiển thị <b>tách từng tháng</b>; Coverage lấy <b>${ymLabel(sel[sel.length - 1])}</b> (dữ liệu L28D).`);
-        sel.forEach(ym => {
-          const c = (MONTH_META[ym] && MONTH_META[ym].counts) || null; if (!c) return;
-          const miss = Object.keys(DATASET_FULL).filter(k => !(c[k] > 0)).map(k => DATASET_FULL[k]);
-          if (miss.length) lines.push(`${ymLabel(ym)} chưa có: ${miss.join(', ')}.`);
-        });
-        note.innerHTML = lines.join('<br>');
-        note.classList.toggle('hidden', !lines.length);
-      }
     }
     async function toggleMonth(ym) {
       const sel = SELECTED_MONTHS.slice(), i = sel.indexOf(ym);
