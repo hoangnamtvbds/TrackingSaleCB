@@ -4331,65 +4331,106 @@
   }
 
   // ---- giao diện danh sách ----
-  const bar = (l, a, t, s, late) => {
-    if (!t) return ''; const pc = Math.max(0, Math.min(100, a / t * 100)), c = a >= t ? '#16a34a' : (late ? '#dc2626' : '#f59e0b');
-    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px]"><b class="text-gray-700">${l}</b><span class="text-gray-500">${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b> · ${Math.round(pc)}%</span></div><div class="h-2.5 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${c}"></div></div></div>`;
+  const RED = '#dc2626', ORG = '#f97316', AMB = '#f59e0b', GRN = '#16a34a', GRY = '#9ca3af', IND = '#6366f1';
+  const tone = c => (c.st === 'end' || c.left <= 7) ? RED : (c.left <= 15 ? ORG : AMB);
+  const leftTxt = c => c.left <= 0 ? 'hôm nay' : 'còn ' + c.left + ' ngày';
+  const gkey = c => c.st === 'act' ? 'A' + c.end.getTime() : (c.st === 'wait' ? 'W' : 'E');
+  const gname = c => c.st === 'act' ? 'Chốt ' + dm(c.end) : (c.st === 'wait' ? 'Chưa tới kỳ' : 'Đã hết kỳ');
+  const gcol = c => c.st === 'act' ? tone(c) : (c.st === 'wait' ? IND : GRY);
+  const gorder = v => ({ A: 0, W: 1, E: 2 })[gkey(v.cur)[0]] * 1e15 + (v.cur.st === 'act' ? v.cur.end.getTime() : 0);
+  const cnt = (b, o) => (b ? `<b style="color:${RED}">${b} thiếu</b>` : '') + (b && o ? ' · ' : '') + (o ? `<b style="color:${GRN}">${o} đạt</b>` : '');
+
+  // 1 chỉ tiêu: đạt thì 1 dòng gọn, thiếu thì có thanh tiến độ + nhịp cần bán mỗi ngày
+  const meter = (l, a, t, s, col, perDay) => {
+    if (!t) return '';
+    if (!s) return `<div class="flex justify-between text-[11px] mt-2"><b class="text-gray-600">${l}</b><span class="font-bold" style="color:${GRN}">✓ ${f(a)}/${f(t)}</span></div>`;
+    const pc = Math.max(0, Math.min(100, a / t * 100));
+    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px] gap-2"><b class="text-gray-700">${l}</b><span class="text-gray-500 text-right">${f(a)}/${f(t)} · <b style="color:${col}">thiếu ${f(s)}</b>${perDay ? ` · ~${f(perDay)}/ngày` : ''}</span></div><div class="h-2 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${col}"></div></div></div>`;
   };
-  function alertOf(c) {
-    const q = 'Quý ' + (c.i + 1), need = [c.sP ? f(c.sP) + ' Premium' : '', c.sM ? f(c.sM) + ' Mainstream' : ''].filter(Boolean).join(' · ');
-    if (c.st === 'act') {
-      if (c.ok) return ['bg-green-50 text-green-700', '✔', `Đã đạt chỉ tiêu ${q} · còn ${c.left} ngày`];
-      if (c.left <= 7) return ['bg-red-600 text-white', '🔥', `CHỐT ${q.toUpperCase()} ${c.left <= 0 ? 'HÔM NAY' : 'SAU ' + c.left + ' NGÀY'} (${dm(c.end)}) · thiếu ${need}`];
-      if (c.left <= 15) return ['bg-orange-500 text-white', '⏰', `Sắp chốt ${q} (${dm(c.end)}) · còn ${c.left} ngày · thiếu ${need}`];
-      return ['bg-blue-50 text-blue-700', '📅', `${q} đang chạy · chốt ${dm(c.end)} · còn ${c.left} ngày · thiếu ${need}`];
-    }
-    if (c.st === 'wait') return ['bg-indigo-50 text-indigo-700', '🔜', `${q} bắt đầu sau ${c.until} ngày (${dm(c.beg)})`];
-    return ['bg-gray-100 text-gray-600', '⏹', `Đã hết kỳ ${q} · ${c.ok ? 'đạt chỉ tiêu' : 'chưa đạt'}`];
-  }
-  const eq = s => PACKS.map(([n, k]) => `<b>${Math.ceil(s / k).toLocaleString('vi-VN')}</b> thùng ${n}`).join(' · ');
+  const eqGrid = s => '<div class="grid grid-cols-2 gap-1.5 mt-1.5">' + PACKS.map(([n, k]) => `<div class="bg-white rounded-lg border border-amber-100 px-2 py-1 flex justify-between gap-1"><span class="text-gray-500">${n}</span><b>${Math.ceil(s / k).toLocaleString('vi-VN')} thùng</b></div>`).join('') + '</div>';
+  const warnOf = c => [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
+
   function detail(v, i) {
-    const c = v.cur, h = v.h; let o = '<div class="border-t bg-gray-50/60 p-3 text-[11px] space-y-3">';
-    if (c.st === 'act' && !c.ok) {
-      o += `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800 mb-1">💡 Gợi ý bù số còn thiếu</div>`;
-      [['Premium', c.sP], ['Mainstream', c.sM]].forEach(([n, s]) => { if (s) o += `<div class="mt-1">Thiếu <b>${f(s)}</b> két ${n} ≈ ${eq(s)}</div>`; });
-      o += '</div>';
-    }
-    o += `<div><div class="font-bold text-gray-700 mb-1">📦 Mặt hàng đã tính – Quý ${c.i + 1} (${sh(c.from)}→${sh(c.to)})</div>`;
-    [['P', 'Premium'], ['M', 'Mainstream']].forEach(([k, n]) => {
-      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c); if (!items.length && !(k === 'P' ? c.P : c.M)) return;
-      o += `<div class="font-bold mt-1.5 ${k === 'P' ? 'text-amber-700' : 'text-blue-700'}">${n}: ${f(k === 'P' ? c.aP : c.aM)} két</div>`;
-      o += items.length ? items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('') : '<div class="text-gray-400">Chưa có đơn trong kỳ</div>';
+    const c = v.cur, h = v.h, nx = v.per[c.i + 1], w = warnOf(c);
+    let o = '<div class="border-t bg-gray-50/70 p-3 text-[11px] space-y-3">';
+    o += `<div class="text-gray-500">${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · HĐ ${h.type} tháng · Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)}</div>`;
+    if (w.length) o += `<div class="text-red-500">⚠ ${w.join(' · ')}</div>`;
+    if (c.st === 'act' && c.sP) o += `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800">💡 Bù <b>${f(c.sP)}</b> két Premium ≈</div>${eqGrid(c.sP)}</div>`;
+    o += `<div><div class="font-bold text-gray-700 mb-0.5">📦 Mặt hàng đã tính – Quý ${c.i + 1}</div>`;
+    [['P', 'Premium', 'text-amber-700'], ['M', 'Mainstream', 'text-blue-700']].forEach(([k, n, cl]) => {
+      const tar = k === 'P' ? c.P : c.M, act = k === 'P' ? c.aP : c.aM;
+      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c);
+      if (!items.length && !tar) return;
+      if (!items.length) { o += `<div class="mt-1.5"><b class="${cl}">${n}:</b> <span class="text-gray-400">0 két · chưa có đơn</span></div>`; return; }
+      o += `<div class="font-bold mt-1.5 ${cl}">${n}: ${f(act)} két</div>`;
+      o += items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('');
     });
-    o += `<div class="text-gray-400 mt-1.5">Quy đổi theo thể tích: 1 két chuẩn = 24×330ml (7,92 lít) → thùng 20×330 = 0,83 · 24×250 = 0,76 · 20×250 = 0,63. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng hàng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác (không thuộc HĐ).` : ''}</div></div>`;
+    o += `<div class="text-gray-400 mt-1.5">1 két chuẩn = 24×330ml. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác.` : ''}</div></div>`;
+    if (nx && c.st === 'act') o += `<div class="rounded-lg bg-indigo-50 text-indigo-700 px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
     o += '<div><div class="font-bold text-gray-700 mb-1">Các quý</div>' + v.per.map(p => `<div class="flex justify-between py-0.5 ${p === c ? 'font-bold text-gray-900' : 'text-gray-500'}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + '</div>';
     if (h.val || h.cP || h.cM) o += `<div class="text-gray-400">${h.val ? 'Giá trị HĐ: ' + f(h.val) + ' đ · ' : ''}CPC Premium ${f(h.cP)} · Mainstream ${f(h.cM)} đ/két</div>`;
     if (canEdit(h)) o += `<div class="flex gap-2"><button onclick="hdgForm(${i})" class="flex-1 py-2 bg-white border border-blue-200 text-blue-700 rounded-xl font-bold">✎ Sửa</button><button onclick="hdgDel(${i})" class="flex-1 py-2 bg-white border border-red-200 text-red-600 rounded-xl font-bold">🗑 Xóa</button></div>`;
     return o + '</div>';
   }
+
+  function card(v, i) {
+    const c = v.cur, h = v.h, open = S.open === h.code + h.start, d = c.left + 1, w = warnOf(c);
+    const ico = w.length ? ' <span class="text-red-500 text-[11px]">⚠</span>' : '';
+    const nm = esc(h.name || h.code), arrow = `<span class="text-[10px] text-gray-300 shrink-0">${open ? '▲' : '▼'}</span>`;
+    const box = (col, inner) => `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-2" style="border-left:4px solid ${col}">${inner}${open ? detail(v, i) : ''}</div>`;
+    if (c.st !== 'wait' && c.ok) {
+      const sums = [c.P ? `P ${f(c.aP)}/${f(c.P)}` : '', c.M ? `M ${f(c.aM)}/${f(c.M)}` : ''].filter(Boolean).join(' · ');
+      return box(GRN, `<div onclick="hdgTog(${i})" class="px-3 py-2.5 flex items-center gap-2"><span style="color:${GRN}" class="font-black">✓</span><span class="font-bold text-[13px] text-gray-800 truncate flex-1">${nm}${ico}</span><span class="text-[11px] text-gray-500 shrink-0">${sums}</span>${arrow}</div>`);
+    }
+    const col = c.st === 'wait' ? IND : tone(c);
+    const badge = c.st === 'wait' ? `Sau ${c.until} ngày` : (c.st === 'end' ? 'Chưa đạt' : `Thiếu ${f(c.sP + c.sM)}`);
+    let body = '';
+    if (c.st === 'wait') body = `<div class="text-[11px] mt-2" style="color:${IND}">Bắt đầu ${dm(c.beg)} · chỉ tiêu P ${f(c.P)} · M ${f(c.M)}</div>`;
+    else body = meter('Premium', c.aP, c.P, c.sP, col, c.st === 'act' ? c.sP / d : 0) + meter('Mainstream', c.aM, c.M, c.sM, col, c.st === 'act' ? c.sM / d : 0);
+    return box(col, `<div onclick="hdgTog(${i})" class="px-3 py-2.5"><div class="flex items-center gap-2"><div class="font-black text-[14px] text-gray-800 truncate flex-1">${nm}${ico}</div><span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold shrink-0" style="background:${col}1f;color:${col}">${badge}</span>${arrow}</div><div class="text-[10px] text-gray-400 truncate">${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · Q${c.i + 1} · HĐ ${h.type} tháng</div>${body}</div>`);
+  }
+
   function R() {
     if (S.form) return;
     const base = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map(h => Object.assign({ h }, view(h)));
-    const n7 = base.filter(v => v.rank === 0 && v.cur.left <= 7).length, n15 = base.filter(v => v.rank === 0 && v.cur.left > 7 && v.cur.left <= 15).length, q = stripVN(S.q);
-    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
-    V.sort((a, b) => a.rank - b.rank || a.cur.left - b.cur.left);
+    const q = stripVN(S.q), gs = {};
+    base.forEach(v => { const k = gkey(v.cur), G = gs[k] || (gs[k] = { k, c: v.cur, n: 0, bad: 0, ok: 0 }); G.n++; if (v.cur.st !== 'wait') v.cur.ok ? G.ok++ : G.bad++; });
+    const gl = Object.values(gs).sort((a, b) => gorder({ cur: a.c }) - gorder({ cur: b.c })), gSel = gs[S.g] ? S.g : 'ALL';
+    const nBad = base.filter(v => v.rank === 0).length, nOk = base.filter(v => v.rank === 1).length;
+    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (gSel === 'ALL' || gkey(v.cur) === gSel) && (S.f === 'ALL' || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
+    const gap = v => v.cur.st === 'act' ? v.cur.sP + v.cur.sM : 0;
+    V.sort((a, b) => gorder(a) - gorder(b) || (a.cur.ok ? 1 : 0) - (b.cur.ok ? 1 : 0) || gap(b) - gap(a) || String(a.h.name).localeCompare(String(b.h.name)));
+
     const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold ${S.f === k ? 'bg-[#1F4E79] text-white' : 'bg-white border border-gray-200 text-gray-600'}">${t}</button>`;
     let h = `<div class="flex gap-1.5 mb-2.5"><button onclick="hdgForm()" class="flex-1 py-2.5 bg-[#1F4E79] text-white rounded-xl text-xs font-bold active:scale-95">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2.5 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold active:scale-95">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2.5 px-3 bg-gray-200 rounded-xl text-xs font-bold active:scale-95">⬇ Mẫu</button></div>`;
-    if (n7 || n15) h += `<button onclick="hdgSet('f','SOON')" class="w-full text-left mb-2.5 p-3 rounded-2xl ${n7 ? 'bg-red-600' : 'bg-orange-500'} text-white text-xs font-bold shadow">${n7 ? `🔥 ${n7} HĐ chốt quý trong 7 ngày tới` : ''}${n7 && n15 ? '<br>' : ''}${n15 ? `⏰ ${n15} HĐ chốt quý trong 8–15 ngày` : ''}<span class="block text-[10px] font-medium opacity-90 mt-0.5">Chạm để lọc các HĐ còn thiếu sắp chốt</span></button>`;
-    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
-    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
+    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2.5 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
+
+    // thanh tổng quan: tổng số HĐ + mỗi mốc chốt 1 thẻ (chạm để lọc)
+    if (base.length) {
+      h += `<div class="flex items-baseline justify-between mb-1.5 px-1"><div class="text-sm font-black text-gray-800">Tổng ${base.length} HĐ Gold</div><div class="text-[11px]">${cnt(nBad, nOk) || '<span class="text-gray-400">chưa tới kỳ</span>'}</div></div>`;
+      h += `<div class="grid gap-2 mb-3" style="grid-template-columns:repeat(${Math.min(gl.length, 3)},minmax(0,1fr))">` + gl.map(G => {
+        const on = gSel === G.k, col = gcol(G.c);
+        return `<button onclick="hdgGrp('${G.k}')" class="text-left rounded-2xl p-2.5 bg-white active:scale-95 transition-all" style="border:2px solid ${on ? col : '#e5e7eb'};${on ? `background:${col}12` : ''}"><div class="text-[11px] font-black text-gray-800 truncate"><span style="color:${col}">●</span> ${gname(G.c)}</div><div class="text-[10px] text-gray-400 truncate">${G.k[0] === 'A' ? leftTxt(G.c) : '&nbsp;'}</div><div class="text-xl font-black text-gray-900 leading-tight">${G.n}<span class="text-[11px] font-bold text-gray-400"> HĐ</span></div><div class="text-[10px] truncate">${cnt(G.bad, G.ok) || '&nbsp;'}</div></button>`;
+      }).join('') + '</div>';
+    }
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-1 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SHORT', 'Còn thiếu (' + nBad + ')')}${chip('OK', 'Đã đạt (' + nOk + ')')}</div>`;
     if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào phù hợp. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
+
+    // danh sách gom theo mốc chốt; mỗi nhóm 1 tiêu đề, quán thiếu nhiều xếp trên, quán đã đạt xếp dưới
+    const vc = {}; V.forEach(v => { const k = gkey(v.cur), G = vc[k] || (vc[k] = { bad: 0, ok: 0, n: 0 }); G.n++; if (v.cur.st !== 'wait') v.cur.ok ? G.ok++ : G.bad++; });
+    let last = '';
     V.forEach((v, i) => {
-      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15, a = alertOf(c), nx = v.per[c.i + 1], d = c.left + 1;
-      const warn = [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
-      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-3"><div onclick="hdgTog(${i})"><div class="px-3 py-2 text-[11px] font-bold flex gap-1.5 ${a[0]}"><span>${a[1]}</span><span class="flex-1">${a[2]}</span></div><div class="p-3"><div class="font-black text-[15px] text-gray-800 truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div><div class="text-[11px] text-gray-500 mt-1.5">Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
-      if (c.st === 'act' && !c.ok) h += `<div class="mt-2.5 text-[11px] bg-amber-50 text-amber-800 rounded-lg px-2.5 py-1.5">💡 Cần ~${[c.sP ? f(c.sP / d) + ' két Premium' : '', c.sM ? f(c.sM / d) + ' két Mainstream' : ''].filter(Boolean).join(' · ')} mỗi ngày (${d} ngày còn lại, kể cả hôm nay)</div>`;
-      if (c.st === 'act' && c.left <= 15 && nx) h += `<div class="mt-1.5 text-[11px] bg-indigo-50 text-indigo-700 rounded-lg px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
-      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-2">⚠ ${warn.join(' · ')}</div>`;
-      h += `<div class="text-center text-[10px] text-blue-600 font-bold mt-2">${o ? '▲ Thu gọn' : '▼ Chi tiết · mặt hàng đã tính · gợi ý bù'}</div></div></div>${o ? detail(v, i) : ''}</div>`;
+      const k = gkey(v.cur);
+      if (k !== last) {
+        last = k; const G = vc[k], col = gcol(v.cur);
+        h += `<div class="flex items-center justify-between mt-4 mb-2 px-1"><div class="text-xs font-black text-gray-800"><span style="color:${col}">●</span> ${gname(v.cur)}${v.cur.st === 'act' ? ` <span class="font-bold" style="color:${col}">· ${leftTxt(v.cur)}</span>` : ''}</div><div class="text-[10px]"><span class="text-gray-500">${G.n} HĐ</span>${cnt(G.bad, G.ok) ? ' · ' + cnt(G.bad, G.ok) : ''}</div></div>`;
+      }
+      h += card(v, i);
     });
     $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder*="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
   }
   window.hdgSet = (k, v, foc) => { S[k] = v; S._focus = foc; R(); };
+  window.hdgGrp = k => { S.g = (S.g === k ? 'ALL' : k); R(); };
   window.hdgTog = i => { const k = V[i].h.code + V[i].h.start; S.open = S.open === k ? null : k; R(); };
 
   // ---- tải / lưu (mỗi HĐ 1 dòng riêng trên Cloud để nhiều người nhập không ghi đè nhau) ----
