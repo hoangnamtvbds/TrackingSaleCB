@@ -300,6 +300,24 @@
       </div>
     </div>
 
+    <button onclick="hdgOpen()" class="w-full mb-2.5 py-2.5 bg-gradient-to-r from-yellow-500 to-amber-600 active:scale-95 text-white rounded-xl text-xs font-black shadow-xs">📜 HĐ Gold – theo dõi chốt quý</button>
+
+    <!-- BỘ LỌC THÁNG + VÒNG TRÒN DUNG LƯỢNG -->
+    <div id="monthFilterContainer" class="bg-white rounded-2xl p-3 card-shadow border border-gray-100 mb-2.5">
+      <div class="flex items-start gap-3">
+        <div class="flex-1 min-w-0">
+          <label class="text-[11px] font-bold text-gray-500 block mb-1.5">THÁNG DỮ LIỆU: <span class="font-medium text-gray-400">(chạm để chọn 1 hoặc nhiều tháng)</span></label>
+          <div id="monthChips" class="flex gap-1.5 overflow-x-auto pb-1 transition-opacity"></div>
+          <div class="flex items-center gap-1.5 mt-1.5">
+            <button onclick="selectLatestMonth()" class="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-600 rounded-lg text-[10px] font-bold cursor-pointer">Mới nhất</button>
+            <button onclick="selectAllMonths()" class="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-600 rounded-lg text-[10px] font-bold cursor-pointer">Tất cả</button>
+            <span id="monthModeHint" class="text-[10px] text-blue-600 font-bold italic truncate"></span>
+          </div>
+        </div>
+        <button id="btnStorageRing" onclick="openStorageModal()" class="shrink-0 flex flex-col items-center cursor-pointer active:scale-95 transition-all" title="Dung lượng dữ liệu đã dùng"></button>
+      </div>
+    </div>
+
     <!-- BỘ LỌC TÊN SR -->
     <div id="srFilterContainer" class="bg-white rounded-2xl p-3 card-shadow border border-gray-100 mb-2.5">
       <div class="flex justify-between items-center mb-1">
@@ -1058,6 +1076,30 @@
     </div>
   </div>
 
+  <!-- MODAL DUNG LƯỢNG DỮ LIỆU + XÓA THEO THÁNG -->
+  <div id="storageModal" class="fixed inset-0 bg-black/60 z-[110] flex items-center justify-center p-3 hidden backdrop-blur-sm">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-5 card-shadow shadow-2xl border border-gray-100 max-h-[88vh] flex flex-col gap-3">
+      <div class="flex justify-between items-center">
+        <h3 class="text-sm font-black text-[#1F4E79]">💾 DUNG LƯỢNG DỮ LIỆU</h3>
+        <button onclick="closeStorageModal()" class="text-gray-400 font-bold text-lg cursor-pointer">✕</button>
+      </div>
+      <div class="flex items-center gap-4">
+        <div id="storageBigRing"></div>
+        <div class="min-w-0">
+          <div id="storageSummary" class="text-base font-black text-gray-800"></div>
+          <div id="storageSub" class="text-[10px] text-gray-400 font-semibold mt-0.5"></div>
+        </div>
+      </div>
+      <div id="storageWarn" class="hidden p-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700"></div>
+      <div id="storageMonthList" class="space-y-1.5 overflow-y-auto flex-1 min-h-[80px]"></div>
+      <button id="btnDeleteMonths" onclick="deleteSelectedMonths()" disabled class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold rounded-xl text-xs shadow-sm transition-all cursor-pointer opacity-40">🗑 Chọn tháng để xóa</button>
+      <div id="storageBackupBox" class="hidden flex items-center justify-between gap-2 p-2 rounded-xl bg-gray-50 border border-gray-200">
+        <span class="text-[10px] text-gray-500 leading-snug">Còn 1 bản sao lưu dữ liệu cũ (trước khi chuyển sang lưu theo tháng).</span>
+        <button onclick="deleteLegacyBackup()" class="shrink-0 px-2.5 py-1 bg-white border border-rose-300 text-rose-600 rounded-lg text-[10px] font-bold cursor-pointer">Xóa</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL ADMIN CẬP NHẬT FILE -->
   <div id="adminModal" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm overflow-y-auto">
     <div class="bg-white w-full max-w-sm rounded-3xl p-5 card-shadow space-y-3.5 my-auto max-h-[90vh] overflow-y-auto">
@@ -1076,15 +1118,15 @@
 
       <div id="uploadBox" class="hidden space-y-2.5">
         <div class="bg-blue-50/70 p-2.5 rounded-xl border border-blue-100 text-[11px] text-blue-800">
-          💡 <b>Mẹo:</b> Có thể nạp lẻ từng file hàng ngày (SEC-06, FIT-10, FIT-08 Làm đêm...) mà không làm mất dữ liệu các file đã lưu trước đó!
+          💡 <b>Tự nhận diện tháng:</b> mỗi file được xếp đúng tháng của nó (SEC-06 theo ngày giao, FIT-10 theo tiêu đề, DIP-01 theo cột Month, SEC-19 theo ngày báo cáo, FIT-08 theo Working Date). Nạp lẻ file nào cũng được; nạp lại cùng tháng chỉ cập nhật đè riêng tháng đó, các tháng khác giữ nguyên. File SEC-06 có thể chọn <b>nhiều file (nhiều tháng) cùng lúc</b>.
         </div>
         <div>
           <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. FILE TRACKING MASTER (.xlsx) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
           <input type="file" id="fileTrack" accept=".xlsx" class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
         </div>
         <div>
-          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">2. FILE SEC-06 HÀNG NGÀY (.xlsx)</label>
-          <input type="file" id="fileSec" accept=".xlsx" class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
+          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">2. FILE SEC-06 (.xlsx) <span class="text-gray-400 font-normal">(chọn được nhiều file)</span></label>
+          <input type="file" id="fileSec" accept=".xlsx" multiple class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
         </div>
         <div>
           <label class="text-[11px] font-bold text-gray-600 block mb-0.5">3. FILE CHỤP TB DIP-01 (.xlsx) <span id="auditStatusText" class="text-gray-400 font-normal">(Tùy chọn)</span></label>
@@ -1260,6 +1302,630 @@
       return null;
     }
 
+    // =====================================================================
+    // QUẢN LÝ DỮ LIỆU THEO THÁNG (mỗi tháng 1 dòng trên Cloud: id = "M-YYYY-MM")
+    // =====================================================================
+    const STORAGE_QUOTA_MB = 50;          // Hạn mức dữ liệu muốn dùng trên Cloud (chỉnh theo gói Supabase của anh)
+    const SB_HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` };
+    const MONTH_ROW_PREFIX = 'M-';
+    const SPILL_RATIO = 0.05;             // tháng chiếm <5% số dòng của 1 file = "dòng lẻ" tràn sang tháng khác
+    const DATASET_LABELS = { sec: 'Đơn', master: 'Display', listing: 'LF', audit: 'Chụp TB', targets: 'FIT-10', coverage: 'Cov', visit: 'Làm đêm' };
+    const DATASET_FULL = { sec: 'Đơn hàng SEC-06', master: 'Display', listing: 'Listing Fee', audit: 'Chụp TB (DIP-01)', targets: 'FIT-10', coverage: 'Coverage (SEC-19)', visit: 'Làm đêm (FIT-08)' };
+
+    let MONTH_STORE = {};     // ym -> dữ liệu đầy đủ của tháng (đã tải)
+    let MONTH_META = {};      // ym -> { counts, bytes, updated_at } (biết trước khi tải)
+    let SELECTED_MONTHS = []; // các tháng đang xem
+
+    // ---------- tiện ích ngày tháng ----------
+    function ymOf(y, m) {
+      y = parseInt(y, 10); m = parseInt(m, 10);
+      if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12)) return '';
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+    function ymLabel(ym) { const p = String(ym).split('-'); return `T${p[1]}/${p[0]}`; }
+    function ymFromDate(s) {
+      if (!s) return '';
+      const t = String(s).trim();
+      let m = t.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      if (m) return ymOf(m[1], m[2]);
+      m = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (m) return ymOf(m[3], m[2]);
+      m = t.match(/^(\d{4})[\/\-](\d{1,2})$/);
+      if (m) return ymOf(m[1], m[2]);
+      return '';
+    }
+    function currentYM() { const d = new Date(); return ymOf(d.getFullYear(), d.getMonth() + 1); }
+    function prevYM(y, m) { m = parseInt(m, 10) - 1; y = parseInt(y, 10); if (m < 1) { m = 12; y--; } return ymOf(y, m); }
+    function modeOf(list) {
+      const c = {}; let best = '', bn = 0;
+      list.filter(Boolean).forEach(x => { c[x] = (c[x] || 0) + 1; if (c[x] > bn) { bn = c[x]; best = x; } });
+      return best;
+    }
+    function fmtBytes(b) {
+      b = b || 0;
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${Math.round(b / 1024)} KB`;
+      return `${(b / 1024 / 1024).toFixed(2)} MB`;
+    }
+
+    // ---------- nhận diện tháng của từng loại file ----------
+    function headText(ws, rows) {
+      try {
+        return XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", range: `A1:AZ${rows || 6}` })
+          .map(r => (r || []).join(' ')).join(' | ');
+      } catch (e) { return ''; }
+    }
+    // FIT-10: tiêu đề "Sales Incentive Tracking: 11 - 2026"
+    function detectMonthTarget(wb) {
+      const sName = wb.SheetNames.find(s => s.trim().toUpperCase() === 'SR') || wb.SheetNames[0];
+      const txt = headText(wb.Sheets[sName], 3);
+      const m = txt.match(/(\d{1,2})\s*[-\/]\s*(20\d{2})/);
+      return m ? ymOf(m[2], m[1]) : '';
+    }
+    // SEC-19 (Coverage L28D): "Coverage Outlets By SR L28D (30/11/2026)" -> cửa sổ 28 ngày, lấy tháng chiếm đa số
+    function detectMonthCoverage(wb) {
+      const sName = wb.SheetNames.find(s => s.toLowerCase().includes('coverage')) || wb.SheetNames[0];
+      const ws = wb.Sheets[sName]; if (!ws) return '';
+      const m = headText(ws, 1).match(/(\d{1,2})\/(\d{1,2})\/(20\d{2})/);
+      if (m) return (parseInt(m[1], 10) >= 15) ? ymOf(m[3], m[2]) : prevYM(m[3], m[2]);
+      // dự phòng: tháng xuất hiện nhiều nhất ở cột Last Visit
+      try {
+        const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+        let hIdx = 1, col = -1;
+        for (let i = 0; i < Math.min(6, raw.length); i++) {
+          const c = (raw[i] || []).findIndex(v => String(v).toLowerCase().includes('last visit'));
+          if (c >= 0) { hIdx = i; col = c; break; }
+        }
+        if (col < 0) return '';
+        const list = [];
+        for (let r = hIdx + 1; r < raw.length; r++) list.push(ymFromDate(parseExcelDate(raw[r][col])));
+        return modeOf(list);
+      } catch (e) { return ''; }
+    }
+    // DIP-01 (Chụp TB): cột Year + Month của sheet Details
+    function detectMonthAudit(wb) {
+      try {
+        const sDet = wb.SheetNames.find(s => s.toLowerCase().includes('detail')) || wb.SheetNames[1];
+        const rows = sDet ? XLSX.utils.sheet_to_json(wb.Sheets[sDet]) : [];
+        let ym = modeOf(rows.map(r => ymOf(r['Year'], r['Month'])));
+        if (ym) return ym;
+        ym = modeOf(rows.map(r => ymFromDate(parseExcelDate(r['Ngày SR chấm']))));
+        if (ym) return ym;
+        const sNo = wb.SheetNames.find(s => s.toLowerCase().includes('chưa chấm') || s.toLowerCase().includes('chua cham'));
+        if (sNo) return modeOf(XLSX.utils.sheet_to_json(wb.Sheets[sNo]).map(r => ymOf(r['Year'], r['Month'])));
+      } catch (e) {}
+      return '';
+    }
+    // Tracking Master (Display + Listing Fee): tìm "tháng MM/YYYY" ở tên file, tên sheet, vài dòng đầu
+    function detectMonthTrack(wb, fileName) {
+      const texts = [fileName || '', wb.SheetNames.join(' | ')];
+      wb.SheetNames.forEach(s => texts.push(headText(wb.Sheets[s], 4)));
+      for (const raw of texts) {
+        const t = stripVN(raw);
+        let m = t.match(/(?:thang|month|\bt)\s*[-_ ]?(\d{1,2})\s*[\/\-_. ]\s*(20\d{2})/);
+        if (m) { const r = ymOf(m[2], m[1]); if (r) return r; }
+        m = t.match(/(?<![\d\/\-.])(\d{1,2})\s*[\/\-_.]\s*(20\d{2})(?![\/\-.]\d)/);
+        if (m) { const r = ymOf(m[2], m[1]); if (r) return r; }
+        m = t.match(/(?<![\d])(20\d{2})\s*[\/\-_.]\s*(\d{1,2})(?![\d\/\-.])/);
+        if (m) { const r = ymOf(m[1], m[2]); if (r) return r; }
+        m = t.match(/thang\s*(\d{1,2})\b/);
+        if (m) { const mm = parseInt(m[1], 10), now = new Date(); const r = ymOf(mm > now.getMonth() + 2 ? now.getFullYear() - 1 : now.getFullYear(), mm); if (r) return r; }
+      }
+      return '';
+    }
+
+    // ---------- Cloud ----------
+    async function sbGet(path) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: SB_HEADERS });
+      if (!res.ok) throw new Error(`Cloud ${res.status}: ${await res.text()}`);
+      return res.json();
+    }
+    async function sbPost(obj) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/sales_data`, {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }, SB_HEADERS),
+        body: JSON.stringify(obj)
+      });
+      if (!res.ok) throw new Error(await res.text());
+    }
+    async function sbDeleteRow(id) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/sales_data?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: Object.assign({ 'Prefer': 'return=representation' }, SB_HEADERS)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const rows = await res.json().catch(() => []);
+      if (!rows || !rows.length) throw new Error('Cloud không cho phép xóa (kiểm tra policy DELETE / Row Level Security của bảng sales_data)');
+    }
+
+    function emptyMonth() { return { master: [], listing: [], audit: [], targets: {}, coverage: [], visit: [], sec: [], promo: [], _u: '' }; }
+    function monthCounts(s) {
+      return {
+        sec: (s.sec || []).length, promo: (s.promo || []).length, master: (s.master || []).length, listing: (s.listing || []).length,
+        audit: (s.audit || []).length, targets: Object.keys(s.targets || {}).length, coverage: (s.coverage || []).length, visit: (s.visit || []).length
+      };
+    }
+
+    // ---------- cache trên máy (chỉ giữ tháng đang xem để không tràn 5MB) ----------
+    function readMonthCache(ym) { try { const t = localStorage.getItem('MD_' + ym); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+    function writeMonthCache(ym) {
+      const s = MONTH_STORE[ym]; if (!s) return;
+      let txt = ''; try { txt = JSON.stringify(s); } catch (e) { return; }
+      try { localStorage.setItem('MD_' + ym, txt); }
+      catch (e) {
+        try {
+          Object.keys(localStorage).filter(k => k.startsWith('MD_') && k !== 'MD_' + ym).forEach(k => localStorage.removeItem(k));
+          localStorage.setItem('MD_' + ym, txt);
+        } catch (e2) { try { localStorage.removeItem('MD_' + ym); } catch (e3) {} }
+      }
+    }
+    function localCacheBytes() {
+      let n = 0;
+      try { Object.keys(localStorage).filter(k => k.startsWith('MD_')).forEach(k => { n += (localStorage.getItem(k) || '').length * 2; }); } catch (e) {}
+      return n;
+    }
+    function removeMonthCache(ym) { try { localStorage.removeItem('MD_' + ym); } catch (e) {} }
+
+    async function ensureMonthLoaded(ym, force) {
+      const meta = MONTH_META[ym];
+      if (!force && MONTH_STORE[ym] && meta && MONTH_STORE[ym]._u === (meta.updated_at || '')) return;
+      if (!force) {
+        const c = readMonthCache(ym);
+        if (c && meta && c._u === (meta.updated_at || '')) { MONTH_STORE[ym] = c; return; }
+      }
+      const rows = await sbGet(`sales_data?id=eq.${MONTH_ROW_PREFIX}${ym}&select=*`);
+      const row = rows && rows[0];
+      if (!row) throw new Error(`Không thấy dữ liệu ${ymLabel(ym)} trên Cloud`);
+      const m = row.master || {};
+      MONTH_STORE[ym] = {
+        master: m.toft || [], listing: m.listing || [], audit: m.audit || [], targets: m.targets || {},
+        coverage: m.coverage || [], visit: m.visit_perf || [], sec: row.sec || [], promo: row.promo || [], _u: row.updated_at || ''
+      };
+      if (MONTH_META[ym]) MONTH_META[ym].updated_at = row.updated_at || '';
+      writeMonthCache(ym);
+    }
+
+    async function saveMonthToCloud(ym) {
+      const s = MONTH_STORE[ym];
+      const nowStr = new Date().toLocaleString('vi-VN');
+      const counts = monthCounts(s);
+      const payload = {
+        id: `${MONTH_ROW_PREFIX}${ym}`,
+        master: { toft: s.master, listing: s.listing, audit: s.audit, targets: s.targets, coverage: s.coverage, visit_perf: s.visit, meta: { month: ym, counts, bytes: 0 } },
+        sec: s.sec, promo: s.promo, updated_at: nowStr
+      };
+      payload.master.meta.bytes = new Blob([JSON.stringify(payload)]).size;
+      await sbPost(payload);
+      s._u = nowStr;
+      MONTH_META[ym] = { month: ym, counts, bytes: payload.master.meta.bytes, updated_at: nowStr };
+      writeMonthCache(ym);
+    }
+
+    // ---------- ghép dữ liệu các tháng đang chọn thành "view" cho renderAll ----------
+    function mergeByCode(parts, getArr, sumKeys) {
+      const map = new Map();
+      parts.forEach(p => {
+        const arr = getArr(p) || [], cnt = {};
+        arr.forEach(x => { cnt[x.code] = (cnt[x.code] || 0) + 1; });
+        arr.forEach(x => {
+          const k = cnt[x.code] > 1 ? `${x.code}|${x.prog || ''}` : x.code;
+          const cur = map.get(k);
+          if (!cur) map.set(k, Object.assign({}, x, { months: 1 }));
+          else {
+            const n = Object.assign({}, x, { months: cur.months + 1 });
+            sumKeys.forEach(f => { n[f] = (cur[f] || 0) + (x[f] || 0); });
+            map.set(k, n);
+          }
+        });
+      });
+      return Array.from(map.values());
+    }
+    const T_SUM = ['volume_target', 'volume_actual', 'premium_target', 'premium_actual', 'vol_inc', 'sku_inc', 'mep_inc', 'fit_inc', 'total_inc',
+      'vor_tar', 'vor_act', 'mep_tar', 'mep_act', 'cov_tar', 'cov_act', 'tb_tar', 'tb_act', 'hud_tar', 'hud_act', 'sku_pri_tar', 'sku_pri_act',
+      'total_visit', 'ir_product', 'total_visibility', 'ir_visibility', 'total_sat', 'sat_scanned'];
+    const T_AVG = ['working_pct', 'cpd_tar', 'cpd_act', 'fit_tar', 'fit_act', 'ir_visit_tar', 'ir_act', 'ir_ach', 'sat_act'];
+    function mergeTargets(parts) {
+      const byKey = {};
+      parts.forEach(p => Object.keys(p.targets || {}).forEach(k => { (byKey[k] = byKey[k] || []).push(p.targets[k]); }));
+      const out = {};
+      Object.keys(byKey).forEach(k => {
+        const list = byKey[k], n = list.length, last = list[n - 1];
+        const o = Object.assign({}, last);
+        T_SUM.forEach(f => { o[f] = list.reduce((a, d) => a + (d[f] || 0), 0); });
+        T_AVG.forEach(f => { o[f] = list.reduce((a, d) => a + (d[f] || 0), 0) / n; });
+        const ratio = (a, b) => b > 0 ? a / b : 0;
+        o.vol_ach = ratio(o.volume_actual, o.volume_target);
+        o.sku_ach = ratio(o.premium_actual, o.premium_target);
+        o.mep_ach = ratio(o.mep_act, o.mep_tar);
+        o.vor_ach = ratio(o.vor_act, o.vor_tar);
+        o.fit_ach = ratio(o.fit_act, o.fit_tar);
+        o.cpd_ach = o.cpd_act >= o.cpd_tar;
+        out[k] = o;
+      });
+      return out;
+    }
+    function rebuildView() {
+      const sel = SELECTED_MONTHS.filter(m => MONTH_STORE[m]).sort();
+      const parts = sel.map(m => MONTH_STORE[m]);
+      const multi = parts.length > 1;
+      const cat = key => [].concat(...parts.map(p => p[key] || []));
+      const lastWith = key => { for (let i = parts.length - 1; i >= 0; i--) { const v = parts[i][key]; if (v && (Array.isArray(v) ? v.length : Object.keys(v).length)) return v; } return Array.isArray(parts[0] && parts[0][key]) ? [] : {}; };
+      SEC_ORDERS = cat('sec');
+      PROMOTIONS = cat('promo');
+      VISIT_PERFORMANCE = cat('visit');
+      if (!parts.length) { MASTER = []; LISTING_FEE = []; AUDIT_DATA = []; COVERAGE_DATA = []; SALES_TARGETS = {}; return; }
+      if (multi) {
+        MASTER = mergeByCode(parts, p => p.master, ['tarHuda', 'tarPre']);
+        LISTING_FEE = mergeByCode(parts, p => p.listing, ['tarHL', 'tarCases']);
+        AUDIT_DATA = [];
+        sel.forEach(ym => (MONTH_STORE[ym].audit || []).forEach(a => AUDIT_DATA.push(Object.assign({}, a, { ym, name: `${a.name} · ${ymLabel(ym)}` }))));
+        SALES_TARGETS = mergeTargets(parts);
+      } else {
+        MASTER = parts[0].master || []; LISTING_FEE = parts[0].listing || []; AUDIT_DATA = parts[0].audit || []; SALES_TARGETS = parts[0].targets || {};
+      }
+      COVERAGE_DATA = lastWith('coverage');   // L28D là ảnh chụp 28 ngày gần nhất: lấy tháng mới nhất có dữ liệu
+    }
+
+    // ---------- giao diện: chip tháng, vòng tròn dung lượng ----------
+    function persistSelection() { try { localStorage.setItem('SEL_MONTHS', JSON.stringify(SELECTED_MONTHS)); } catch (e) {} }
+    function setMonthLoading(on) { const el = document.getElementById('monthChips'); if (el) el.classList.toggle('opacity-50', !!on), el.classList.toggle('pointer-events-none', !!on); }
+    function renderMonthChips() {
+      const box = document.getElementById('monthChips'); if (!box) return;
+      const months = Object.keys(MONTH_META).filter(ym => { const c = MONTH_META[ym].counts; return !c || Object.keys(c).some(k => k !== 'promo' && c[k] > 0); }).sort().reverse();
+      box.innerHTML = months.length ? months.map(ym => {
+        const on = SELECTED_MONTHS.includes(ym);
+        return `<button onclick="toggleMonth('${ym}')" class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition-all active:scale-95 cursor-pointer whitespace-nowrap ${on ? 'bg-[#1F4E79] text-white border-[#1F4E79] shadow-sm' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}">${on ? '✓ ' : ''}${ymLabel(ym)}</button>`;
+      }).join('') : '<span class="text-[11px] text-gray-400 italic">Chưa có dữ liệu tháng nào</span>';
+      const sel = SELECTED_MONTHS.filter(m => MONTH_META[m]).sort();
+      setText('monthModeHint', sel.length > 1 ? `Đang xem ${sel.length} tháng (cộng dồn)` : '');
+    }
+    async function toggleMonth(ym) {
+      const sel = SELECTED_MONTHS.slice(), i = sel.indexOf(ym);
+      if (i >= 0) { if (sel.length === 1) { showToast('Cần giữ lại ít nhất 1 tháng', 'info'); return; } sel.splice(i, 1); } else sel.push(ym);
+      await setSelectedMonths(sel);
+    }
+    function selectLatestMonth() { const l = Object.keys(MONTH_META).sort().pop(); if (l) setSelectedMonths([l]); }
+    function selectAllMonths() { setSelectedMonths(Object.keys(MONTH_META)); }
+    async function setSelectedMonths(sel) {
+      sel = sel.filter(m => MONTH_META[m]).sort();
+      if (!sel.length) return;
+      SELECTED_MONTHS = sel; persistSelection(); renderMonthChips(); setMonthLoading(true);
+      try { await Promise.all(sel.map(m => ensureMonthLoaded(m))); }
+      catch (e) { showToast('Không tải được dữ liệu tháng: ' + (e.message || e), 'error'); }
+      rebuildView(); setMonthLoading(false);
+      updateLatestOrderDateBanner(); updateStatusTexts(); populateDateFilter(); resetLimitsAndRender();
+    }
+    function totalCloudBytes() { return Object.keys(MONTH_META).reduce((a, ym) => a + (MONTH_META[ym].bytes || 0), 0); }
+    function ringSVG(pct, size) {
+      const C = 2 * Math.PI * 15, shown = pct > 0 ? Math.max(pct, 1.5) : 0;
+      const color = pct >= 85 ? '#E11D48' : (pct >= 60 ? '#F59E0B' : '#10B981');
+      const label = pct < 10 ? pct.toFixed(1) : Math.round(pct);
+      return `<div class="relative ${size}"><svg viewBox="0 0 40 40" class="w-full h-full -rotate-90"><circle cx="20" cy="20" r="15" fill="none" stroke="#E5E7EB" stroke-width="5"/><circle cx="20" cy="20" r="15" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * shown / 100).toFixed(2)} ${C.toFixed(2)}"/></svg><span class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-gray-700">${label}%</span></div>`;
+    }
+    function renderStorageRing() {
+      const btn = document.getElementById('btnStorageRing'); if (!btn) return;
+      if (currentUser && currentUser.role === 'SR') { btn.classList.add('hidden'); return; }
+      btn.classList.remove('hidden');
+      const used = totalCloudBytes(), pct = Math.min(100, used / (STORAGE_QUOTA_MB * 1048576) * 100);
+      btn.innerHTML = ringSVG(pct, 'w-11 h-11') + `<span class="text-[9px] font-bold text-gray-500 mt-0.5 leading-none">${fmtBytes(used)}</span>`;
+    }
+
+    // ---------- modal dung lượng + xóa theo tháng ----------
+    function closeStorageModal() { document.getElementById('storageModal')?.classList.add('hidden'); }
+    function onStorageCheck() {
+      const n = document.querySelectorAll('.st-chk:checked').length;
+      const b = document.getElementById('btnDeleteMonths');
+      if (b) { b.disabled = !n; b.textContent = n ? `🗑 Xóa ${n} tháng đã chọn` : '🗑 Chọn tháng để xóa'; b.classList.toggle('opacity-40', !n); }
+    }
+    async function openStorageModal() {
+      const used = totalCloudBytes(), quota = STORAGE_QUOTA_MB * 1048576, pct = Math.min(100, used / quota * 100);
+      setHTML('storageBigRing', ringSVG(pct, 'w-20 h-20'));
+      setText('storageSummary', `${fmtBytes(used)} / ${STORAGE_QUOTA_MB} MB`);
+      setText('storageSub', `${Object.keys(MONTH_META).length} tháng trên Cloud • cache máy này: ${fmtBytes(localCacheBytes())}`);
+      const warn = document.getElementById('storageWarn');
+      if (warn) { warn.classList.toggle('hidden', pct < 80); warn.textContent = pct >= 100 ? '⛔ Đã đầy hạn mức: hãy xóa bớt tháng cũ trước khi nạp thêm.' : '⚠️ Sắp đầy hạn mức: nên xóa bớt các tháng cũ.'; }
+      const months = Object.keys(MONTH_META).sort().reverse();
+      setHTML('storageMonthList', months.length ? months.map(ym => {
+        const m = MONTH_META[ym], c = m.counts || {}, inView = SELECTED_MONTHS.includes(ym);
+        const badges = Object.keys(DATASET_LABELS).filter(k => c[k] > 0).map(k => `<span class="px-1.5 py-0.5 rounded bg-white border border-gray-200 text-[9px] font-bold text-gray-600">${DATASET_LABELS[k]} ${(c[k]).toLocaleString('vi-VN')}</span>`).join('');
+        return `<label class="flex items-start gap-2 p-2.5 rounded-xl border ${inView ? 'border-blue-300 bg-blue-50/50' : 'border-gray-100 bg-gray-50'} cursor-pointer">
+          <input type="checkbox" class="st-chk mt-0.5 accent-rose-600" value="${ym}" onchange="onStorageCheck()">
+          <div class="flex-1 min-w-0">
+            <div class="flex justify-between items-center"><span class="text-xs font-black text-[#1F4E79]">${ymLabel(ym)}${inView ? ' <span class="text-[9px] font-bold text-blue-600">• đang xem</span>' : ''}</span><span class="text-[11px] font-black text-gray-700">${fmtBytes(m.bytes)}</span></div>
+            <div class="mt-1 flex flex-wrap gap-1">${badges || '<span class="text-[9px] text-gray-400">Trống</span>'}</div>
+            <div class="text-[9px] text-gray-400 mt-0.5">Cập nhật: ${m.updated_at || '—'}</div>
+          </div></label>`;
+      }).join('') : '<p class="text-xs text-gray-400 text-center py-4">Chưa có dữ liệu.</p>');
+      onStorageCheck();
+      document.getElementById('storageModal')?.classList.remove('hidden');
+      // bản sao lưu dữ liệu cũ (tạo 1 lần khi chuyển sang lưu theo tháng)
+      const bk = document.getElementById('storageBackupBox'); if (bk) bk.classList.add('hidden');
+      try {
+        const r = await sbGet('sales_data?id=eq.LEGACY-BACKUP&select=id,updated_at');
+        if (r && r[0] && bk) bk.classList.remove('hidden');
+      } catch (e) {}
+    }
+    async function deleteLegacyBackup() {
+      if (!confirm('Xóa bản sao lưu dữ liệu cũ (LEGACY-BACKUP)? Không thể khôi phục.')) return;
+      try { await sbDeleteRow('LEGACY-BACKUP'); showToast('Đã xóa bản sao lưu cũ', 'success'); document.getElementById('storageBackupBox')?.classList.add('hidden'); }
+      catch (e) { showToast('Không xóa được: ' + (e.message || e), 'error'); }
+    }
+    async function deleteSelectedMonths() {
+      const yms = Array.from(document.querySelectorAll('.st-chk:checked')).map(e => e.value);
+      if (!yms.length) return;
+      if (!isManagerVerified) {
+        const pin = prompt("Nhập mật khẩu Quản lý để xóa dữ liệu:");
+        if (pin !== ADMIN_PIN) { if (pin !== null) showToast("Mã PIN không chính xác!", "error"); return; }
+      }
+      const size = yms.reduce((a, ym) => a + ((MONTH_META[ym] && MONTH_META[ym].bytes) || 0), 0);
+      if (!confirm(`XÓA VĨNH VIỄN dữ liệu: ${yms.map(ymLabel).join(', ')} (${fmtBytes(size)})?\nKhông thể khôi phục. Muốn xem lại phải nạp lại file.`)) return;
+      const btn = document.getElementById('btnDeleteMonths'); if (btn) btn.textContent = 'Đang xóa...';
+      const failed = [];
+      for (const ym of yms) {
+        try {
+          if (!(MONTH_META[ym] && MONTH_META[ym].local)) await sbDeleteRow(`${MONTH_ROW_PREFIX}${ym}`);
+          delete MONTH_META[ym]; delete MONTH_STORE[ym]; removeMonthCache(ym);
+        } catch (e) { failed.push(`${ymLabel(ym)}: ${e.message || e}`); }
+      }
+      try { localStorage.setItem('MONTH_META_CACHE', JSON.stringify(MONTH_META)); } catch (e) {}
+      SELECTED_MONTHS = SELECTED_MONTHS.filter(m => MONTH_META[m]);
+      if (!SELECTED_MONTHS.length) { const l = Object.keys(MONTH_META).sort().pop(); SELECTED_MONTHS = l ? [l] : []; }
+      try { await Promise.all(SELECTED_MONTHS.map(m => ensureMonthLoaded(m))); } catch (e) {}
+      persistSelection(); rebuildView(); renderMonthChips(); renderStorageRing();
+      updateLatestOrderDateBanner(); updateStatusTexts(); populateDateFilter(); resetLimitsAndRender();
+      if (failed.length) showToast('Không xóa được: ' + failed.join(' • '), 'error', 9000);
+      else showToast(`Đã xóa ${yms.length} tháng`, 'success');
+      openStorageModal();
+    }
+
+    function updateStatusTexts() {
+      const last = SELECTED_MONTHS.filter(m => MONTH_META[m]).sort().pop();
+      const u = last && MONTH_META[last] && MONTH_META[last].updated_at;
+      setText('lblLastUpdate', u ? `Cập nhật: ${u}` : (Object.keys(MONTH_META).length ? 'Đã có dữ liệu' : 'Chưa có dữ liệu Cloud'));
+      if (MASTER.length || LISTING_FEE.length) {
+        setText('trackStatusText', `(Đã có ${MASTER.length} điểm TB, ${LISTING_FEE.length} điểm LF)`);
+        const t = document.getElementById('trackStatusText'); if (t) t.className = "text-emerald-600 font-bold";
+      }
+      if (AUDIT_DATA.length > 0) setText('auditStatusText', `(Đã có ${AUDIT_DATA.length} điểm)`);
+      if (Object.keys(SALES_TARGETS).length > 0) setText('targetStatusText', `(Đã có ${Object.keys(SALES_TARGETS).length} SR)`);
+      if (COVERAGE_DATA.length > 0) setText('covStatusText', `(Đã có ${COVERAGE_DATA.length} điểm)`);
+      if (VISIT_PERFORMANCE.length > 0) setText('visitStatusText', `(Đã có ${VISIT_PERFORMANCE.length} cuốc)`);
+    }
+
+    // ---------- NẠP FILE: tự nhận diện tháng, tự tách theo tháng ----------
+    async function commitIngest(ING, IM, opts) {
+      opts = opts || {};
+      const persist = opts.persist !== false;
+      const report = { info: [], warn: [] };
+      const plan = {};
+      const P = ym => (plan[ym] = plan[ym] || {});
+      const groupRows = (arr, fn) => { const g = {}; (arr || []).forEach(x => { const k = fn(x) || ''; (g[k] = g[k] || []).push(x); }); return g; };
+      const domKey = g => { let b = '', n = 0; Object.keys(g).forEach(k => { if (k && g[k].length > n) { n = g[k].length; b = k; } }); return b; };
+      const secYM = o => ymFromDate(o.date || o.delivDate || o.orderDate);
+      const visYM = v => ymFromDate(v.start_time);
+
+      const secDoms = (ING.secFiles || []).map(sf => domKey(groupRows(sf.sec, secYM)));
+      const visG = groupRows(ING.visit, visYM);
+      const evidence = secDoms.concat([domKey(visG), IM.audit, IM.target, IM.cov, IM.track]).filter(Boolean);
+      const batchYM = modeOf(evidence) || opts.fallbackMonth || '';
+      const resolve = (detected, label) => {
+        if (detected) return detected;
+        if (batchYM) { report.info.push(`${label}: file không ghi tháng, gán theo các file cùng đợt → ${ymLabel(batchYM)}`); return batchYM; }
+        const latest = Object.keys(MONTH_META).sort().pop() || currentYM();
+        const ans = prompt(`Không nhận diện được tháng của file ${label}. Nhập tháng (MM/YYYY):`, `${latest.slice(5)}/${latest.slice(0, 4)}`);
+        const mm = ans && ans.match(/(\d{1,2})\s*[\/\-]\s*(\d{4})/);
+        const r = mm ? ymOf(mm[2], mm[1]) : '';
+        if (!r) throw new Error(`Chưa xác định được tháng cho file ${label}`);
+        return r;
+      };
+      // Gom theo tháng; dòng lẻ (<5%) của tháng đã có dữ liệu thì bỏ qua để không ghi đè nhầm
+      const spill = (groups, total, key, label) => {
+        const out = {}, dom = domKey(groups);
+        Object.keys(groups).forEach(k => { const ym = k || dom; if (ym) out[ym] = (out[ym] || []).concat(groups[k]); });
+        Object.keys(out).forEach(ym => {
+          const share = total ? out[ym].length / total : 1;
+          const existed = ((MONTH_META[ym] && MONTH_META[ym].counts && MONTH_META[ym].counts[key]) || 0) > 0 || !!(plan[ym] && plan[ym][key]);
+          if (share < SPILL_RATIO && existed) { report.warn.push(`${label}: bỏ qua ${out[ym].length} dòng lẻ thuộc ${ymLabel(ym)} (tháng đó đã có dữ liệu đầy đủ, không ghi đè)`); delete out[ym]; }
+        });
+        return out;
+      };
+
+      (ING.secFiles || []).forEach(sf => {
+        const g = groupRows(sf.sec, secYM), dom = domKey(g);
+        const out = {}; Object.keys(g).forEach(k => { const ym = k || dom; if (ym) out[ym] = (out[ym] || []).concat(g[k]); });
+        const pg = groupRows(sf.promo, p => ymFromDate(p.date || p.delivDate || p.orderDate));
+        Object.keys(out).forEach(ym => { const sk = x => x.oc + '|' + x.product + '|' + x.pr + '|' + x.fr, prev = new Set((P(ym).sec || []).map(sk)); P(ym).sec = (P(ym).sec || []).concat(out[ym].filter(x => !x.oc || !prev.has(sk(x)))); P(ym).promo = (P(ym).promo || []).concat(pg[ym] || []); });
+        if (pg[''] && dom && out[dom]) P(dom).promo = P(dom).promo.concat(pg['']);
+      });
+      if (ING.visit) {
+        const out = spill(visG, ING.visit.length, 'visit', 'FIT-08');
+        Object.keys(out).forEach(ym => { P(ym).visit = out[ym]; });
+      }
+      if (ING.master || ING.listing) {
+        const ym = resolve(IM.track, 'Tracking Master');
+        if (ING.master) P(ym).master = ING.master;
+        if (ING.listing) P(ym).listing = ING.listing;
+      }
+      if (ING.audit) P(resolve(IM.audit, 'Chụp TB DIP-01')).audit = ING.audit;
+      if (ING.targets) P(resolve(IM.target, 'FIT-10')).targets = ING.targets;
+      if (ING.coverage) P(resolve(IM.cov, 'Coverage SEC-19')).coverage = ING.coverage;
+
+      if (opts.skipExisting) Object.keys(plan).forEach(ym => { if (MONTH_META[ym] && !MONTH_META[ym].local) delete plan[ym]; });
+      const yms = Object.keys(plan).sort();
+      const describe = d => [
+        d.sec && `${d.sec.length.toLocaleString('vi-VN')} dòng đơn`, d.master && `${d.master.length} điểm Display`, d.listing && `${d.listing.length} điểm LF`,
+        d.audit && `${d.audit.length} điểm chụp TB`, d.targets && `${Object.keys(d.targets).length} SR FIT-10`,
+        d.coverage && `${d.coverage.length} điểm Coverage`, d.visit && `${d.visit.length} cuốc làm đêm`
+      ].filter(Boolean).join(', ');
+      for (const ym of yms) {
+        if (MONTH_META[ym] && !MONTH_META[ym].local && persist) await ensureMonthLoaded(ym, true);
+        const s = MONTH_STORE[ym] || (MONTH_STORE[ym] = emptyMonth());
+        if (plan[ym].sec) {
+          const old = s.sec || [], legacy = !old.length || old.some(x => !x.oc);
+          if (!legacy) {
+            const sk = x => x.oc + '|' + x.product + '|' + x.pr + '|' + x.fr, pk = p => [p.date, p.outletCode, p.promoName, p.rewardItem, p.qty].join('|');
+            const seen = new Set(old.map(sk)), add = plan[ym].sec.filter(x => !seen.has(sk(x))), ps = new Set((s.promo || []).map(pk));
+            report.info.push(`SEC-06 ${ymLabel(ym)}: thêm ${add.length} dòng mới, bỏ ${plan[ym].sec.length - add.length} dòng trùng`);
+            plan[ym].sec = old.concat(add); plan[ym].promo = (s.promo || []).concat((plan[ym].promo || []).filter(p => !ps.has(pk(p))));
+          } else if (old.length) report.info.push(`SEC-06 ${ymLabel(ym)}: dữ liệu cũ chưa có mã đơn nên được thay bằng file mới (từ lần sau sẽ gộp tự động)`);
+        }
+        Object.assign(s, plan[ym]);
+        if (persist) await saveMonthToCloud(ym);
+        else MONTH_META[ym] = { month: ym, counts: monthCounts(s), bytes: JSON.stringify(s).length, updated_at: '', local: true };
+        report.info.push(`${ymLabel(ym)}: ${describe(plan[ym])}`);
+      }
+      return { yms, report };
+    }
+
+    // ---------- chuyển dữ liệu cũ (1 dòng CURRENT_DATA) sang lưu theo tháng ----------
+    function parseLegacyRow(data) {
+      const L = { master: [], listing: [], audit: [], targets: {}, coverage: [], visit: [], sec: [], promo: [], night: [] };
+      if (Array.isArray(data.master)) {
+        L.master = data.master; L.listing = data.listing || []; L.audit = data.audit || []; L.targets = data.targets || {}; L.coverage = data.coverage || [];
+      } else if (data.master && typeof data.master === 'object') {
+        L.master = data.master.toft || []; L.listing = data.master.listing || []; L.audit = data.master.audit || data.audit || [];
+        L.targets = data.master.targets || data.targets || {}; L.coverage = data.master.coverage || data.coverage || [];
+        if (data.master.visit_perf) L.visit = data.master.visit_perf;
+        if (data.master.night_schedules) L.night = data.master.night_schedules;
+      }
+      L.sec = data.sec || []; L.promo = data.promo || [];
+      if (data.visit_perf) L.visit = data.visit_perf;
+      if (data.night_schedules) L.night = data.night_schedules;
+      return L;
+    }
+    async function migrateLegacyRow(full) {
+      const L = parseLegacyRow(full);
+      NIGHT_SCHEDULES = L.night || [];
+      const ne = a => Array.isArray(a) ? a.length > 0 : !!(a && Object.keys(a).length);
+      const ING = {
+        master: ne(L.master) ? L.master : null, listing: ne(L.listing) ? L.listing : null, audit: ne(L.audit) ? L.audit : null,
+        targets: ne(L.targets) ? L.targets : null, coverage: ne(L.coverage) ? L.coverage : null, visit: ne(L.visit) ? L.visit : null,
+        secFiles: ne(L.sec) ? [{ sec: L.sec, promo: L.promo }] : []
+      };
+      const persist = !!isManagerVerified;
+      await commitIngest(ING, {}, { persist, fallbackMonth: currentYM(), skipExisting: true });
+      if (persist) {
+        // giữ 1 bản sao lưu nguyên vẹn, rồi thu gọn dòng CURRENT_DATA (chỉ còn lịch làm đêm)
+        await sbPost(Object.assign({}, full, { id: 'LEGACY-BACKUP' }));
+        await sbPost({ id: 'CURRENT_DATA', master: { migrated: true, night_schedules: NIGHT_SCHEDULES }, sec: [], promo: [], updated_at: new Date().toLocaleString('vi-VN') });
+      }
+    }
+
+    // ---------- nạp từ cache / từ cloud ----------
+    function loadLocalCacheFast() {
+      try {
+        const mt = localStorage.getItem('MONTH_META_CACHE'); if (mt) MONTH_META = JSON.parse(mt);
+        let sel = []; try { sel = JSON.parse(localStorage.getItem('SEL_MONTHS') || '[]'); } catch (e) {}
+        sel = sel.filter(m => MONTH_META[m]);
+        if (!sel.length) { const l = Object.keys(MONTH_META).sort().pop(); if (l) sel = [l]; }
+        sel.forEach(m => { const c = readMonthCache(m); if (c) MONTH_STORE[m] = c; });
+        SELECTED_MONTHS = sel;
+        const lns = localStorage.getItem('NIGHT_SCHEDULES'); if (lns) NIGHT_SCHEDULES = JSON.parse(lns);
+        rebuildView(); updateStatusTexts(); updateLatestOrderDateBanner(); renderMonthChips(); renderStorageRing(); populateDateFilter(); renderAll();
+      } catch (e) { console.warn("Lỗi nạp cache:", e); }
+    }
+
+    async function loadDataFromCloud() {
+      setText('lblLastUpdate', "Đang kiểm tra dữ liệu mới...");
+      try {
+        let rows;
+        try { rows = await sbGet(`sales_data?id=like.${MONTH_ROW_PREFIX}*&select=id,updated_at,meta:master->meta`); }
+        catch (e) { rows = await sbGet(`sales_data?id=like.${MONTH_ROW_PREFIX}*&select=id,updated_at`); }
+        const cloudMeta = {};
+        (rows || []).forEach(r => {
+          const ym = String(r.id).slice(MONTH_ROW_PREFIX.length);
+          if (/^\d{4}-\d{2}$/.test(ym)) cloudMeta[ym] = Object.assign({ counts: {}, bytes: 0 }, r.meta || {}, { updated_at: r.updated_at || '' });
+        });
+        MONTH_META = cloudMeta;
+        // đã online thành công -> dọn bộ nhớ đệm kiểu cũ (nhiều MB) để có chỗ cho cache theo tháng
+        ['MASTER_DATA', 'LISTING_DATA', 'SEC_DATA', 'PROMO_DATA', 'AUDIT_DATA', 'SALES_TARGETS', 'COVERAGE_DATA', 'VISIT_PERF_DATA', 'UPDATE_TIME'].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+
+        let cur = null;
+        try { const l = await sbGet(`sales_data?id=eq.CURRENT_DATA&select=id,updated_at,migrated:master->migrated,night:master->night_schedules`); cur = l && l[0]; } catch (e) { cur = null; }
+        if (cur && cur.migrated !== true) {
+          setText('lblLastUpdate', "Đang chuyển dữ liệu sang lưu theo tháng...");
+          const full = ((await sbGet(`sales_data?id=eq.CURRENT_DATA&select=*`)) || [])[0];
+          if (full) await migrateLegacyRow(full);
+        } else if (cur && Array.isArray(cur.night)) {
+          NIGHT_SCHEDULES = cur.night;
+        }
+        try { localStorage.setItem('NIGHT_SCHEDULES', JSON.stringify(NIGHT_SCHEDULES)); } catch (e) {}
+
+        let sel = SELECTED_MONTHS.filter(m => MONTH_META[m]);
+        if (!sel.length) { try { sel = JSON.parse(localStorage.getItem('SEL_MONTHS') || '[]').filter(m => MONTH_META[m]); } catch (e) { sel = []; } }
+        if (!sel.length) { const l = Object.keys(MONTH_META).sort().pop(); if (l) sel = [l]; }
+        SELECTED_MONTHS = sel;
+        Object.keys(MONTH_STORE).forEach(m => { if (!MONTH_META[m]) delete MONTH_STORE[m]; });
+        await Promise.all(sel.map(m => ensureMonthLoaded(m)));
+        try { localStorage.setItem('MONTH_META_CACHE', JSON.stringify(MONTH_META)); } catch (e) {}
+        persistSelection();
+
+        rebuildView();
+        requestAnimationFrame(() => {
+          updateStatusTexts(); updateLatestOrderDateBanner(); renderMonthChips(); renderStorageRing(); populateDateFilter(); renderAll();
+        });
+      } catch (err) {
+        console.warn("Không tải được data cloud:", err);
+        setText('lblLastUpdate', "Dữ liệu ngoại tuyến");
+        if (isManagerVerified) showToast('Lỗi tải/chuyển dữ liệu: ' + (err.message || err), 'error', 8000);
+      }
+    }
+
+    async function manualSyncCloud() {
+      const btn = document.getElementById('btnQuickSync');
+      if (btn) btn.innerHTML = '⏳...';
+      MONTH_STORE = {};
+      try { Object.keys(localStorage).filter(k => k.startsWith('MD_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+      await loadDataFromCloud();
+      if (btn) btn.innerHTML = '🔄 Sync';
+      showToast('Đã đồng bộ dữ liệu mới nhất!', 'info');
+    }
+
+    function populateDateFilter() {
+      const dateSet = new Set();
+      SEC_ORDERS.forEach(o => { if (o.date) dateSet.add(o.date); });
+      const sel = document.getElementById('dateFilter');
+      if (!sel) return;
+      const cur = sel.value, n = SELECTED_MONTHS.filter(m => MONTH_META[m]).length;
+      sel.innerHTML = `<option value="ALL">🗓️ Lọc Theo Ngày: ${n > 1 ? `Cả ${n} Tháng` : 'Cả Tháng'}</option>`;
+      Array.from(dateSet).sort().reverse().forEach(dt => {
+        const opt = document.createElement('option'); opt.value = dt; opt.textContent = `Ngày ${n > 1 ? toVnDate(dt) : dt}`; sel.appendChild(opt);
+      });
+      sel.value = (cur && dateSet.has(cur)) ? cur : 'ALL';
+    }
+
+    function updateRunRateUI(monthTotalHL, targetVol) {
+      const now = new Date(), year = now.getFullYear(), month = now.getMonth(), todayDate = now.getDate();
+      const sel = SELECTED_MONTHS.filter(m => MONTH_META[m]);
+      const isCurrentOnly = sel.length === 1 && sel[0] === ymOf(year, month + 1);
+      const gapHL = Math.max(0, targetVol - monthTotalHL);
+      if (!isCurrentOnly) {
+        // tháng đã qua / xem nhiều tháng: không tính nhịp độ còn lại, chỉ tổng kết
+        setText('lblRunRateDays', sel.length > 1 ? `🗓️ Xem ${sel.length} tháng (cộng dồn)` : `🗓️ ${sel[0] ? ymLabel(sel[0]) : 'Tháng'} (không tính nhịp độ)`);
+        if (targetVol <= 0) setText('lblRunRateNeed', 'Chưa nạp Target');
+        else if (gapHL <= 0.005) setHTML('lblRunRateNeed', '<span class="text-emerald-600 font-black">🎉 ĐÃ CÁN ĐÍCH 100%!</span>');
+        else setHTML('lblRunRateNeed', `Còn thiếu: <b>${gapHL.toFixed(2)} HL</b> (~${Math.ceil(gapHL / CASE_VOLUME)} th)`);
+        return;
+      }
+      const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+      let workingDaysLeft = 0;
+      for (let d = todayDate; d <= totalDaysInMonth; d++) {
+        const dow = new Date(year, month, d).getDay();
+        if (dow !== 0 && dow !== 6) workingDaysLeft++;
+      }
+      const remainDays = Math.max(1, workingDaysLeft);
+      setText('lblRunRateDays', `⏳ Còn ${workingDaysLeft} ngày làm việc (trừ T7, CN)`);
+      if (targetVol <= 0) {
+        setText('lblRunRateNeed', 'Chưa nạp Target');
+      } else if (gapHL <= 0.005) {
+        setHTML('lblRunRateNeed', '<span class="text-emerald-600 font-black">🎉 ĐÃ CÁN ĐÍCH 100%!</span>');
+      } else {
+        const hlPerDay = gapHL / remainDays;
+        setHTML('lblRunRateNeed', `Cần: <b>${hlPerDay.toFixed(2)} HL</b> (~${Math.ceil(hlPerDay / CASE_VOLUME)} th)/ngày`);
+      }
+    }
+
+
     window.addEventListener('DOMContentLoaded', () => {
       const savedUserStr = localStorage.getItem('CURRENT_AUTH_USER');
       if (savedUserStr) {
@@ -1280,28 +1946,6 @@
         if (u) u.focus();
       }, 100);
     });
-
-    function loadLocalCacheFast() {
-      try {
-        const lm = localStorage.getItem('MASTER_DATA'), ll = localStorage.getItem('LISTING_DATA'), ls = localStorage.getItem('SEC_DATA'), lp = localStorage.getItem('PROMO_DATA'), la = localStorage.getItem('AUDIT_DATA'), lt = localStorage.getItem('SALES_TARGETS'), lc = localStorage.getItem('COVERAGE_DATA'), lv = localStorage.getItem('VISIT_PERF_DATA'), lns = localStorage.getItem('NIGHT_SCHEDULES'), lu = localStorage.getItem('UPDATE_TIME');
-        if (lm) MASTER = JSON.parse(lm); 
-        if (ll) LISTING_FEE = JSON.parse(ll); 
-        if (ls) SEC_ORDERS = JSON.parse(ls); 
-        if (lp) PROMOTIONS = JSON.parse(lp); 
-        if (la) AUDIT_DATA = JSON.parse(la); 
-        if (lt) SALES_TARGETS = JSON.parse(lt); 
-        if (lc) COVERAGE_DATA = JSON.parse(lc); 
-        if (lv) VISIT_PERFORMANCE = JSON.parse(lv);
-        if (lns) NIGHT_SCHEDULES = JSON.parse(lns);
-        if (lu) setText('lblLastUpdate', `Cập nhật: ${lu}`);
-        
-        updateLatestOrderDateBanner();
-        populateDateFilter();
-        renderAll();
-      } catch(e) {
-        console.warn("Lỗi nạp cache:", e);
-      }
-    }
 
     async function handleLogin(e) {
       e.preventDefault();
@@ -1468,81 +2112,6 @@
       }
     }
 
-    async function loadDataFromCloud() {
-      setText('lblLastUpdate', "Đang kiểm tra dữ liệu mới...");
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/sales_data?id=eq.CURRENT_DATA&select=*`, {
-          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-        });
-        if (!res.ok) throw new Error("Lỗi mạng khi tải số liệu");
-        const list = await res.json();
-        const data = list && list[0];
-        if (!data || !data.updated_at) { 
-          setText('lblLastUpdate', "Chưa có dữ liệu Cloud"); 
-          return; 
-        }
-
-        const localTime = localStorage.getItem('UPDATE_TIME');
-        if (localTime === data.updated_at && MASTER.length > 0) {
-          setText('lblLastUpdate', `Cập nhật: ${data.updated_at}`);
-          return;
-        }
-
-        if (Array.isArray(data.master)) {
-          MASTER = data.master; LISTING_FEE = data.listing || []; AUDIT_DATA = data.audit || []; SALES_TARGETS = data.targets || {}; COVERAGE_DATA = data.coverage || [];
-        } else if (data.master && typeof data.master === 'object') {
-          MASTER = data.master.toft || []; LISTING_FEE = data.master.listing || []; AUDIT_DATA = data.master.audit || data.audit || []; SALES_TARGETS = data.master.targets || data.targets || {};
-          COVERAGE_DATA = data.master.coverage || data.coverage || [];
-          if (data.master.visit_perf) VISIT_PERFORMANCE = data.master.visit_perf;
-          if (data.master.night_schedules) NIGHT_SCHEDULES = data.master.night_schedules;
-        }
-        SEC_ORDERS = data.sec || []; 
-        PROMOTIONS = data.promo || [];
-        if (data.visit_perf) VISIT_PERFORMANCE = data.visit_perf;
-        if (data.night_schedules) NIGHT_SCHEDULES = data.night_schedules;
-
-        try {
-          localStorage.setItem('MASTER_DATA', JSON.stringify(MASTER)); 
-          localStorage.setItem('LISTING_DATA', JSON.stringify(LISTING_FEE));
-          localStorage.setItem('SEC_DATA', JSON.stringify(SEC_ORDERS)); 
-          localStorage.setItem('PROMO_DATA', JSON.stringify(PROMOTIONS));
-          localStorage.setItem('AUDIT_DATA', JSON.stringify(AUDIT_DATA)); 
-          localStorage.setItem('SALES_TARGETS', JSON.stringify(SALES_TARGETS));
-          localStorage.setItem('COVERAGE_DATA', JSON.stringify(COVERAGE_DATA));
-          localStorage.setItem('VISIT_PERF_DATA', JSON.stringify(VISIT_PERFORMANCE));
-          localStorage.setItem('NIGHT_SCHEDULES', JSON.stringify(NIGHT_SCHEDULES));
-          localStorage.setItem('UPDATE_TIME', data.updated_at);
-        } catch(e) {}
-
-        setText('lblLastUpdate', `Cập nhật: ${data.updated_at}`);
-        setText('trackStatusText', `(Đã có ${MASTER.length} điểm TB, ${LISTING_FEE.length} điểm LF)`);
-        const tsText = document.getElementById('trackStatusText');
-        if (tsText) tsText.className = "text-emerald-600 font-bold";
-        if (AUDIT_DATA.length > 0) setText('auditStatusText', `(Đã có ${AUDIT_DATA.length} điểm)`);
-        if (Object.keys(SALES_TARGETS).length > 0) setText('targetStatusText', `(Đã có ${Object.keys(SALES_TARGETS).length} SR)`);
-        if (COVERAGE_DATA.length > 0) setText('covStatusText', `(Đã có ${COVERAGE_DATA.length} điểm)`);
-        if (VISIT_PERFORMANCE.length > 0) setText('visitStatusText', `(Đã có ${VISIT_PERFORMANCE.length} cuốc)`);
-
-        requestAnimationFrame(() => {
-          updateLatestOrderDateBanner(); 
-          populateDateFilter(); 
-          renderAll();
-        });
-      } catch (err) {
-        console.warn("Không tải được data cloud:", err);
-        setText('lblLastUpdate', "Dữ liệu ngoại tuyến");
-      }
-    }
-
-    async function manualSyncCloud() {
-      const btn = document.getElementById('btnQuickSync');
-      if (btn) btn.innerHTML = '⏳...';
-      localStorage.removeItem('UPDATE_TIME');
-      await loadDataFromCloud();
-      if (btn) btn.innerHTML = '🔄 Sync';
-      showToast('Đã đồng bộ dữ liệu mới nhất!', 'info');
-    }
-
     function showToast(msg, type = 'success', ms = 2400) {
       const container = document.getElementById('toastContainer');
       if (!container) return;
@@ -1573,35 +2142,6 @@
       searchDebounceTimer = setTimeout(() => {
         resetLimitsAndRender();
       }, 180);
-    }
-
-    function updateRunRateUI(monthTotalHL, targetVol) {
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = now.getMonth();
-      const todayDate = now.getDate();
-      const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
-
-      let workingDaysLeft = 0;
-      for (let d = todayDate; d <= totalDaysInMonth; d++) {
-        const dayOfWeek = new Date(year, month, d).getDay();
-        if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-          workingDaysLeft++;
-        }
-      }
-      const remainDays = Math.max(1, workingDaysLeft);
-      const gapHL = Math.max(0, targetVol - monthTotalHL);
-
-      setText('lblRunRateDays', `⏳ Còn ${workingDaysLeft} ngày làm việc (trừ T7, CN)`);
-      if (targetVol <= 0) {
-        setText('lblRunRateNeed', 'Chưa nạp Target');
-      } else if (gapHL <= 0.005) {
-        setHTML('lblRunRateNeed', '<span class="text-emerald-600 font-black">🎉 ĐÃ CÁN ĐÍCH 100%!</span>');
-      } else {
-        const hlPerDay = gapHL / remainDays;
-        const casesPerDay = Math.ceil(hlPerDay / CASE_VOLUME);
-        setHTML('lblRunRateNeed', `Cần: <b>${hlPerDay.toFixed(2)} HL</b> (~${casesPerDay} th)/ngày`);
-      }
     }
 
     let current360ReportText = "";
@@ -1671,7 +2211,7 @@
       }
 
       if (tbItem) {
-        const minPre = (tbItem.level === "LV1") ? 5 : (tbItem.level === "LV2" ? 3 : 2);
+        const minPre = ((tbItem.level === "LV1") ? 5 : (tbItem.level === "LV2" ? 3 : 2)) * (tbItem.months || 1);
         const effPre = Number((minPre * CASE_VOLUME).toFixed(4));
         const effTot = tbItem.tarHuda + effPre;
         const isPass = ((hudaHL >= (tbItem.tarHuda - 0.005)) && (preHL >= (effPre - 0.005))) || ((totalHL >= (effTot - 0.005)) && (effTot > 0) && ((preHL / totalHL) >= 0.5));
@@ -1841,19 +2381,6 @@
         showToast("Mã PIN không đúng!", "error"); 
         if (pinEl) pinEl.value = ''; 
       }
-    }
-
-    function populateDateFilter() {
-      const dateSet = new Set();
-      SEC_ORDERS.forEach(o => { if (o.date) dateSet.add(o.date); });
-      const sel = document.getElementById('dateFilter');
-      if (!sel) return;
-      const cur = sel.value;
-      sel.innerHTML = '<option value="ALL">🗓️ Lọc Theo Ngày: Cả Tháng</option>';
-      Array.from(dateSet).sort().reverse().forEach(dt => {
-        const opt = document.createElement('option'); opt.value = dt; opt.textContent = `Ngày ${dt}`; sel.appendChild(opt);
-      });
-      if (cur) sel.value = cur;
     }
 
     function resetDateFilter() { 
@@ -2059,11 +2586,11 @@
 
         const baseMaster = (cloudRow && cloudRow.master && typeof cloudRow.master === 'object' && !Array.isArray(cloudRow.master))
           ? cloudRow.master
-          : {
+          : (Object.keys(MONTH_META).length ? { migrated: true } : {
               toft: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA,
               targets: SALES_TARGETS, coverage: COVERAGE_DATA,
               visit_perf: VISIT_PERFORMANCE
-            };
+            });
 
         baseMaster.night_schedules = NIGHT_SCHEDULES;
         const nowStr = (cloudRow && cloudRow.updated_at) || localStorage.getItem('UPDATE_TIME') || new Date().toLocaleString('vi-VN');
@@ -2071,8 +2598,8 @@
         const payload = {
           id: 'CURRENT_DATA',
           master: baseMaster,
-          sec: (cloudRow && cloudRow.sec) ? cloudRow.sec : SEC_ORDERS,
-          promo: (cloudRow && cloudRow.promo) ? cloudRow.promo : PROMOTIONS,
+          sec: (cloudRow && cloudRow.sec) ? cloudRow.sec : (Object.keys(MONTH_META).length ? [] : SEC_ORDERS),
+          promo: (cloudRow && cloudRow.promo) ? cloudRow.promo : (Object.keys(MONTH_META).length ? [] : PROMOTIONS),
           updated_at: nowStr
         };
 
@@ -2628,7 +3155,7 @@
 
         listMaster.forEach(m => {
           const aH = salesByOutlet[m.code]?.huda || 0, aP = salesByOutlet[m.code]?.pre || 0, aTot = aH + aP;
-          const minPre = (m.level === "LV1") ? 5 : (m.level === "LV2" ? 3 : 2);
+          const minPre = ((m.level === "LV1") ? 5 : (m.level === "LV2" ? 3 : 2)) * (m.months || 1);
           const effPre = Number((minPre * CASE_VOLUME).toFixed(4)), effTot = m.tarHuda + effPre;
           const isPass = ((aH >= (m.tarHuda - 0.005)) && (aP >= (effPre - 0.005))) || ((aTot >= (effTot - 0.005)) && (effTot > 0) && ((aP / aTot) >= 0.5));
 
@@ -3282,15 +3809,75 @@
       return s;
     }
 
+    async function parseSecFile(file) {
+          const wb = XLSX.read(await file.arrayBuffer(), { dense: false });
+          const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.includes("Detail") ? "Detail" : wb.SheetNames[0]], { header: 1 });
+          let hIdx = 0;
+          for (let i = 0; i < Math.min(6, raw.length); i++) {
+            if ((raw[i] || []).join(' ').toLowerCase().includes('outletcode')) { hIdx = i; break; }
+          }
+          const h = (raw[hIdx] || []).map(v => String(v || '').trim().toLowerCase());
+          let colProd = -1, colPromo = -1, colBrand = -1, colVol = -1, colQty = -1, colPrice = -1, colRev = -1, colSr = -1, colOCode = -1, colOName = -1;
+          let colOrderDate = -1, colDelivDate = -1, colCat = -1, colOrd = -1;
+
+          h.forEach((hd, idx) => {
+            if (hd === 'product' || hd.includes('tên sản phẩm')) colProd = idx;
+            if (hd.includes('promotion') || hd.includes('khuyến mãi')) colPromo = idx;
+            if (hd === 'brand' || hd.includes('nhãn hiệu')) colBrand = idx;
+            if (hd.includes('volume')) colVol = idx;
+            if (hd === 'quantity' || hd === 'qty' || hd.includes('số lượng')) colQty = idx;
+            if (hd === 'price' || hd.includes('đơn giá')) colPrice = idx;
+            if (hd === 'revenue' || hd.includes('doanh thu')) colRev = idx;
+            if (hd.includes('cvtcsr') || hd.includes('fullname') || hd === 'sr') colSr = idx;
+            if (hd.includes('outletcode')) colOCode = idx;
+            if (hd === 'category') colCat = idx;
+            if (hd === 'ordercode') colOrd = idx;
+            if (hd.includes('outletname')) colOName = idx;
+            if (hd.includes('ordereddate') || hd === 'orderdate') colOrderDate = idx;
+            if (hd.includes('deliverieddate') || hd.includes('deliverydate')) colDelivDate = idx;
+          });
+
+          const SEC_ORDERS = [], PROMOTIONS = [];
+          for (let r = hIdx + 1; r < raw.length; r++) {
+            const row = raw[r]; if (!row || !row[colOCode]) continue;
+            const prod = String(row[colProd] || '').trim(), promo = String(row[colPromo] || '').trim(), brand = String(row[colBrand] || '').trim();
+            const vol = parseFloat(row[colVol]) || 0, qty = parseInt(row[colQty]) || 0, price = parseFloat(row[colPrice]) || 0, rev = parseFloat(row[colRev]) || 0;
+            const sr = normalizeSR(row[colSr]), ocode = String(row[colOCode]).trim(), oname = String(row[colOName] || '').trim();
+            
+            const orderDate = colOrderDate !== -1 ? parseExcelDate(row[colOrderDate]) : '';
+            const delivDate = colDelivDate !== -1 ? parseExcelDate(row[colDelivDate]) : '';
+            const primaryDate = delivDate || orderDate;
+
+            if (promo && ((price === 0) || (rev === 0) || prod.toLowerCase().includes('phiếu') || prod.toLowerCase().includes('dù') || brand.toLowerCase().includes('posm'))) {
+              PROMOTIONS.push({ sr, date: primaryDate, orderDate, delivDate, outletCode: ocode, outletName: oname, promoName: promo, rewardItem: prod, qty });
+            }
+            if (!prod || brand.toLowerCase().includes('posm') || prod.toLowerCase().includes('phiếu')) continue;
+
+            SEC_ORDERS.push({
+              date: primaryDate,
+              delivDate: delivDate || primaryDate,
+              orderDate: orderDate || primaryDate,
+              sr, code: ocode, name: oname,
+              oc: colOrd !== -1 ? String(row[colOrd] || '').trim() : '', pr: price,
+              fr: (colCat !== -1 && /free/i.test(String(row[colCat] || ''))) ? 1 : 0,
+              brand: detectBrand(brand, prod),
+              product: prod,
+              category: (prod.toLowerCase().includes("huda") || prod.toLowerCase().includes("halida")) ? "Mainstream" : "Premium",
+              vol, qty
+            });
+          }
+          return { sec: SEC_ORDERS, promo: PROMOTIONS };
+    }
+
     async function processAndSave() {
       const fTrack = document.getElementById('fileTrack')?.files[0];
-      const fSec = document.getElementById('fileSec')?.files[0];
+      const fSecList = Array.from(document.getElementById('fileSec')?.files || []).sort((a, b) => a.lastModified - b.lastModified);
       const fAudit = document.getElementById('fileAudit')?.files[0];
       const fTarget = document.getElementById('fileTarget')?.files[0];
       const fCov = document.getElementById('fileCov')?.files[0];
       const fVisit = document.getElementById('fileVisit')?.files[0];
 
-      if (!fTrack && !fSec && !fAudit && !fTarget && !fCov && !fVisit) {
+      if (!fTrack && !fSecList.length && !fAudit && !fTarget && !fCov && !fVisit) {
         showToast("Vui lòng chọn ít nhất một file để nạp!", "error");
         return;
       }
@@ -3299,10 +3886,16 @@
       if (btn) btn.textContent = "Đang xử lý dữ liệu...";
       await new Promise(r => setTimeout(r, 40));
 
+      // Mỗi file được phân tích riêng, sau đó mới nhận diện tháng và ghi vào đúng tháng
+      const _bk = { MASTER, LISTING_FEE, SEC_ORDERS, PROMOTIONS, AUDIT_DATA, SALES_TARGETS, COVERAGE_DATA, VISIT_PERFORMANCE };
+      const IM = {};
+      LOAD_REPORT = { info: [], warn: [] };
+      MASTER = null; LISTING_FEE = null; SEC_ORDERS = null; PROMOTIONS = null; AUDIT_DATA = null; SALES_TARGETS = null; COVERAGE_DATA = null; VISIT_PERFORMANCE = null;
+
       try {
         if (fTrack) {
           const wb = XLSX.read(await fTrack.arrayBuffer(), { dense: false });
-          LOAD_REPORT = { info: [], warn: [] };
+          IM.track = detectMonthTrack(wb, fTrack.name);
           // ===== DISPLAY (TOFT) =====
           const sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']) || wb.SheetNames[0];
           if (wb.Sheets[sT]) {
@@ -3418,63 +4011,16 @@
           }
         }
 
-        if (fSec) {
-          const wb = XLSX.read(await fSec.arrayBuffer(), { dense: false });
-          const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.includes("Detail") ? "Detail" : wb.SheetNames[0]], { header: 1 });
-          let hIdx = 0;
-          for (let i = 0; i < Math.min(6, raw.length); i++) {
-            if ((raw[i] || []).join(' ').toLowerCase().includes('outletcode')) { hIdx = i; break; }
-          }
-          const h = (raw[hIdx] || []).map(v => String(v || '').trim().toLowerCase());
-          let colProd = -1, colPromo = -1, colBrand = -1, colVol = -1, colQty = -1, colPrice = -1, colRev = -1, colSr = -1, colOCode = -1, colOName = -1;
-          let colOrderDate = -1, colDelivDate = -1;
-
-          h.forEach((hd, idx) => {
-            if (hd === 'product' || hd.includes('tên sản phẩm')) colProd = idx;
-            if (hd.includes('promotion') || hd.includes('khuyến mãi')) colPromo = idx;
-            if (hd === 'brand' || hd.includes('nhãn hiệu')) colBrand = idx;
-            if (hd.includes('volume')) colVol = idx;
-            if (hd === 'quantity' || hd === 'qty' || hd.includes('số lượng')) colQty = idx;
-            if (hd === 'price' || hd.includes('đơn giá')) colPrice = idx;
-            if (hd === 'revenue' || hd.includes('doanh thu')) colRev = idx;
-            if (hd.includes('cvtcsr') || hd.includes('fullname') || hd === 'sr') colSr = idx;
-            if (hd.includes('outletcode')) colOCode = idx;
-            if (hd.includes('outletname')) colOName = idx;
-            if (hd.includes('ordereddate') || hd === 'orderdate') colOrderDate = idx;
-            if (hd.includes('deliverieddate') || hd.includes('deliverydate')) colDelivDate = idx;
-          });
-
-          SEC_ORDERS = []; PROMOTIONS = [];
-          for (let r = hIdx + 1; r < raw.length; r++) {
-            const row = raw[r]; if (!row || !row[colOCode]) continue;
-            const prod = String(row[colProd] || '').trim(), promo = String(row[colPromo] || '').trim(), brand = String(row[colBrand] || '').trim();
-            const vol = parseFloat(row[colVol]) || 0, qty = parseInt(row[colQty]) || 0, price = parseFloat(row[colPrice]) || 0, rev = parseFloat(row[colRev]) || 0;
-            const sr = normalizeSR(row[colSr]), ocode = String(row[colOCode]).trim(), oname = String(row[colOName] || '').trim();
-            
-            const orderDate = colOrderDate !== -1 ? parseExcelDate(row[colOrderDate]) : '';
-            const delivDate = colDelivDate !== -1 ? parseExcelDate(row[colDelivDate]) : '';
-            const primaryDate = delivDate || orderDate;
-
-            if (promo && ((price === 0) || (rev === 0) || prod.toLowerCase().includes('phiếu') || prod.toLowerCase().includes('dù') || brand.toLowerCase().includes('posm'))) {
-              PROMOTIONS.push({ sr, date: primaryDate, orderDate, delivDate, outletCode: ocode, outletName: oname, promoName: promo, rewardItem: prod, qty });
-            }
-            if (!prod || brand.toLowerCase().includes('posm') || prod.toLowerCase().includes('phiếu')) continue;
-
-            SEC_ORDERS.push({
-              date: primaryDate,
-              delivDate: delivDate || primaryDate,
-              orderDate: orderDate || primaryDate,
-              sr, code: ocode, name: oname,
-              brand: detectBrand(brand, prod),
-              product: prod,
-              category: (prod.toLowerCase().includes("huda") || prod.toLowerCase().includes("halida")) ? "Mainstream" : "Premium",
-              vol, qty
-            });
-          }
+        const secFiles = [];
+        for (const f of fSecList) {
+          const r = await parseSecFile(f);
+          secFiles.push(r);
+          LOAD_REPORT.info.push(`SEC-06 "${f.name}": đọc ${r.sec.length.toLocaleString('vi-VN')} dòng đơn`);
         }
 
         if (fAudit) {
           const wb = XLSX.read(await fAudit.arrayBuffer(), { dense: false });
+          IM.audit = detectMonthAudit(wb);
           const aMap = {};
           const sDet = wb.SheetNames.find(s => s.toLowerCase().includes('detail')) || wb.SheetNames[1];
           if (sDet && wb.Sheets[sDet]) {
@@ -3498,6 +4044,7 @@
         }
         if (fTarget) {
           const wb = XLSX.read(await fTarget.arrayBuffer(), { dense: false });
+          IM.target = detectMonthTarget(wb);
           const sTar = wb.SheetNames.find(s => s.trim().toUpperCase() === 'SR') || wb.SheetNames[0];
           if (wb.Sheets[sTar]) {
             const raw = XLSX.utils.sheet_to_json(wb.Sheets[sTar], { header: 1 });
@@ -3579,6 +4126,7 @@
 
         if (fCov) {
           const wb = XLSX.read(await fCov.arrayBuffer(), { dense: false });
+          IM.cov = detectMonthCoverage(wb);
           const sCovName = wb.SheetNames.find(s => s.toLowerCase().includes('coverage')) || wb.SheetNames[0];
           if (wb.Sheets[sCovName]) {
             const raw = XLSX.utils.sheet_to_json(wb.Sheets[sCovName], { header: 1 });
@@ -3663,48 +4211,30 @@
                 gps: parseFloat(row[cGps]) || 0
               });
             }
-            localStorage.setItem('VISIT_PERF_DATA', JSON.stringify(VISIT_PERFORMANCE));
           }
         }
 
-        const nowStr = new Date().toLocaleString('vi-VN');
-        if (btn) btn.textContent = "Đang gửi lên Cloud...";
+        const ING = { master: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA, targets: SALES_TARGETS, coverage: COVERAGE_DATA, visit: VISIT_PERFORMANCE, secFiles };
+        ({ MASTER, LISTING_FEE, SEC_ORDERS, PROMOTIONS, AUDIT_DATA, SALES_TARGETS, COVERAGE_DATA, VISIT_PERFORMANCE } = _bk);
+        if (btn) btn.textContent = "Đang nhận diện tháng & gửi lên Cloud...";
+        const result = await commitIngest(ING, IM, { persist: true });
+        result.report.info.forEach(x => LOAD_REPORT.info.push(x));
+        result.report.warn.forEach(x => LOAD_REPORT.warn.push(x));
+        if (!result.yms.length) throw new Error('Không có dữ liệu hợp lệ để ghi, vui lòng kiểm tra lại file.');
 
-        const payload = {
-          id: 'CURRENT_DATA',
-          master: {
-            toft: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA,
-            targets: SALES_TARGETS, coverage: COVERAGE_DATA,
-            visit_perf: VISIT_PERFORMANCE, night_schedules: NIGHT_SCHEDULES
-          },
-          sec: SEC_ORDERS, promo: PROMOTIONS, updated_at: nowStr
-        };
-
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/sales_data`, {
-          method: 'POST',
-          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(await res.text());
-
-        try {
-          localStorage.setItem('MASTER_DATA', JSON.stringify(MASTER)); localStorage.setItem('LISTING_DATA', JSON.stringify(LISTING_FEE));
-          localStorage.setItem('SEC_DATA', JSON.stringify(SEC_ORDERS)); localStorage.setItem('PROMO_DATA', JSON.stringify(PROMOTIONS));
-          localStorage.setItem('AUDIT_DATA', JSON.stringify(AUDIT_DATA)); localStorage.setItem('SALES_TARGETS', JSON.stringify(SALES_TARGETS));
-          localStorage.setItem('COVERAGE_DATA', JSON.stringify(COVERAGE_DATA)); localStorage.setItem('NIGHT_SCHEDULES', JSON.stringify(NIGHT_SCHEDULES));
-          localStorage.setItem('UPDATE_TIME', nowStr);
-        } catch (e) {}
-
-        setText('lblLastUpdate', `Cập nhật: ${nowStr}`);
+        SELECTED_MONTHS = [result.yms[result.yms.length - 1]];
+        try { localStorage.setItem('MONTH_META_CACHE', JSON.stringify(MONTH_META)); } catch (e) {}
+        persistSelection();
+        rebuildView(); renderMonthChips(); renderStorageRing(); updateStatusTexts();
         toggleAdminModal();
         if (btn) btn.textContent = "⚡ XÁC NHẬN CẬP NHẬT";
-        updateLatestOrderDateBanner(); populateDateFilter(); renderAll();
-        if (LOAD_REPORT.info.length || LOAD_REPORT.warn.length) {
-          if (LOAD_REPORT.info.length) showToast("Nạp file thành công. " + LOAD_REPORT.info.join(' • '), "success", 7000);
-          LOAD_REPORT.warn.forEach(w => showToast(w, "error", 12000));
-          console.log('[LOAD_REPORT]', LOAD_REPORT);
-        } else showToast("Nạp file thành công!", "success");
+        updateLatestOrderDateBanner(); populateDateFilter(); resetLimitsAndRender();
+        if (LOAD_REPORT.info.length) showToast("Nạp file thành công. " + LOAD_REPORT.info.join(' • '), "success", 9000);
+        else showToast("Nạp file thành công!", "success");
+        LOAD_REPORT.warn.forEach(w => showToast(w, "error", 12000));
+        console.log('[LOAD_REPORT]', LOAD_REPORT);
       } catch (err) {
+        ({ MASTER, LISTING_FEE, SEC_ORDERS, PROMOTIONS, AUDIT_DATA, SALES_TARGETS, COVERAGE_DATA, VISIT_PERFORMANCE } = _bk);
         showToast("Lỗi khi xử lý file: " + (err.message || err), "error");
         if (btn) btn.textContent = "⚡ XÁC NHẬN CẬP NHẬT";
       }
@@ -3727,5 +4257,259 @@
       XLSX.writeFile(wb, `${fn}_${new Date().toISOString().slice(0,10)}.xlsx`);
     }
   </script>
+<!-- ===== HĐ GOLD ===== -->
+<div id="hdgRoot" class="hidden fixed inset-0 z-[60] bg-gray-50 overflow-y-auto">
+  <div class="sticky top-0 z-10 bg-white border-b px-3 py-2 flex items-center gap-2">
+    <button onclick="hdgClose()" class="px-2.5 py-1.5 bg-gray-100 rounded-lg text-sm font-bold">←</button>
+    <div class="font-black text-gray-800 text-sm flex-1">📜 HĐ Gold – theo dõi chốt quý</div>
+  </div>
+  <div id="hdgBody" class="p-3 max-w-xl mx-auto"></div>
+  <input id="hdgFile" type="file" accept=".xlsx,.xls" class="hidden" onchange="hdgImport(this)">
+</div>
+<script>
+(function () {
+  const STD = 0.0792, $ = id => document.getElementById(id), AG = {};
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const f = n => (Math.round((n || 0) * 10) / 10).toLocaleString('vi-VN');
+  const isMgr = () => typeof isManagerVerified !== 'undefined' && isManagerVerified;
+  const mySR = () => (currentUser && currentUser.sr_key) || '';
+  const canEdit = h => isMgr() || h.sr === mySR();
+  const sh = m => m.slice(5) + '/' + m.slice(2, 4);
+  let H = [], V = [], S = { f: 'ALL', sr: 'ALL', q: '', open: null, edit: null, O: null, form: false };
+
+  // ---- quy tắc chia quý & kỳ hợp đồng ----
+  function split(A, t, q1) {
+    A = +A || 0; if (!A) return [0, 0, 0, 0];
+    if (+t === 12) { const b = Math.round(A / 4); return [b, b, b, A - 3 * b]; }
+    const a = (q1 != null && q1 !== '') ? +q1 : Math.round(A * 4 / 13 / 5) * 5;
+    const b = Math.round((A - a) / 3 / 5) * 5; return [a, b, b, A - a - 2 * b];
+  }
+  const addM = (ym, n) => { let [y, m] = ym.split('-').map(Number); m += n; y += Math.floor((m - 1) / 12); m = (m - 1) % 12 + 1; return y + '-' + String(m).padStart(2, '0'); };
+  function periods(h) {
+    const L = +h.type === 13 ? [4, 3, 3, 3] : [3, 3, 3, 3]; let s = h.start;
+    return L.map((n, i) => { const e = addM(s, n - 1), p = { i, from: s, to: e, months: Array.from({ length: n }, (_, k) => addM(s, k)), P: (h.qp || [])[i] || 0, M: (h.qm || [])[i] || 0 }; s = addM(e, 1); return p; });
+  }
+  window.hdgCalc = { split, periods };
+
+  // ---- sản lượng két chuẩn theo outlet × tháng (bỏ Xuat Free; trả hàng tự trừ) ----
+  const cat = t => /huda/i.test(t) ? 'M' : (/tuborg|1664|carlsberg|somersby|pasteur/i.test(t) ? 'P' : '');
+  const f2 = n => (Math.round((n || 0) * 100) / 100).toLocaleString('vi-VN');
+  const PACKS = [['24×330ml', 1], ['20×330ml', 6.6 / 7.92], ['24×250ml', 6 / 7.92], ['20×250ml', 5 / 7.92]];
+  const dm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+  function agg(ym) {
+    const s = MONTH_STORE[ym]; if (!s) return null;
+    const k = ym + '|' + s._u + '|' + (s.sec || []).length; if (AG[ym] && AG[ym].k === k) return AG[ym];
+    const m = {}, fr = {}, ot = {}; let leg = false;
+    (s.sec || []).forEach(x => {
+      if (!x.oc) leg = true;
+      if (x.fr) { fr[x.code] = (fr[x.code] || 0) + (x.qty || 0); return; }
+      const c = cat((x.brand || '') + ' ' + (x.product || '')), cs = (x.vol || 0) / STD;
+      if (!c) { ot[x.code] = (ot[x.code] || 0) + cs; return; }
+      const o = m[x.code] || (m[x.code] = { P: 0, M: 0, it: {} }); o[c] += cs;
+      const i = o.it[x.product] || (o.it[x.product] = { k: c, q: 0, c: 0 }); i.q += x.qty || 0; i.c += cs;
+    });
+    return (AG[ym] = { k, m, leg, fr, ot });
+  }
+  function view(h) {
+    const per = periods(h), now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    per.forEach(p => {
+      const [y, m] = p.to.split('-').map(Number), [fy, fm] = p.from.split('-').map(Number);
+      p.end = new Date(y, m, 0); p.beg = new Date(fy, fm - 1, 1); p.aP = 0; p.aM = 0; p.miss = []; p.leg = false; p.it = {}; p.fr = 0; p.ot = 0;
+      p.months.forEach(ym => {
+        const a = MONTH_STORE[ym] && agg(ym);
+        if (!a) { if (p.beg <= t0) p.miss.push(ym); return; }
+        if (a.leg) p.leg = true; p.fr += a.fr[h.code] || 0; p.ot += a.ot[h.code] || 0;
+        const o = a.m[h.code]; if (!o) return; p.aP += o.P; p.aM += o.M;
+        for (const n in o.it) { const i = o.it[n], t = p.it[n] || (p.it[n] = { k: i.k, q: 0, c: 0 }); t.q += i.q; t.c += i.c; }
+      });
+      p.left = Math.round((p.end - t0) / 864e5); p.until = Math.round((p.beg - t0) / 864e5);
+      p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
+      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10); p.ok = !p.sP && !p.sM;
+    });
+    const cur = per.find(p => p.st === 'act') || per.find(p => p.st === 'wait') || per[per.length - 1];
+    return { per, cur, rank: cur.st === 'act' ? (cur.ok ? 1 : 0) : (cur.st === 'wait' ? 2 : 3) };
+  }
+
+  // ---- giao diện danh sách ----
+  const bar = (l, a, t, s, late) => {
+    if (!t) return ''; const pc = Math.max(0, Math.min(100, a / t * 100)), c = a >= t ? '#16a34a' : (late ? '#dc2626' : '#f59e0b');
+    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px]"><b class="text-gray-700">${l}</b><span class="text-gray-500">${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b> · ${Math.round(pc)}%</span></div><div class="h-2.5 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${c}"></div></div></div>`;
+  };
+  function alertOf(c) {
+    const q = 'Quý ' + (c.i + 1), need = [c.sP ? f(c.sP) + ' Premium' : '', c.sM ? f(c.sM) + ' Mainstream' : ''].filter(Boolean).join(' · ');
+    if (c.st === 'act') {
+      if (c.ok) return ['bg-green-50 text-green-700', '✔', `Đã đạt chỉ tiêu ${q} · còn ${c.left} ngày`];
+      if (c.left <= 7) return ['bg-red-600 text-white', '🔥', `CHỐT ${q.toUpperCase()} ${c.left <= 0 ? 'HÔM NAY' : 'SAU ' + c.left + ' NGÀY'} (${dm(c.end)}) · thiếu ${need}`];
+      if (c.left <= 15) return ['bg-orange-500 text-white', '⏰', `Sắp chốt ${q} (${dm(c.end)}) · còn ${c.left} ngày · thiếu ${need}`];
+      return ['bg-blue-50 text-blue-700', '📅', `${q} đang chạy · chốt ${dm(c.end)} · còn ${c.left} ngày · thiếu ${need}`];
+    }
+    if (c.st === 'wait') return ['bg-indigo-50 text-indigo-700', '🔜', `${q} bắt đầu sau ${c.until} ngày (${dm(c.beg)})`];
+    return ['bg-gray-100 text-gray-600', '⏹', `Đã hết kỳ ${q} · ${c.ok ? 'đạt chỉ tiêu' : 'chưa đạt'}`];
+  }
+  const eq = s => PACKS.map(([n, k]) => `<b>${Math.ceil(s / k).toLocaleString('vi-VN')}</b> thùng ${n}`).join(' · ');
+  function detail(v, i) {
+    const c = v.cur, h = v.h; let o = '<div class="border-t bg-gray-50/60 p-3 text-[11px] space-y-3">';
+    if (c.st === 'act' && !c.ok) {
+      o += `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800 mb-1">💡 Gợi ý bù số còn thiếu</div>`;
+      [['Premium', c.sP], ['Mainstream', c.sM]].forEach(([n, s]) => { if (s) o += `<div class="mt-1">Thiếu <b>${f(s)}</b> két ${n} ≈ ${eq(s)}</div>`; });
+      o += '</div>';
+    }
+    o += `<div><div class="font-bold text-gray-700 mb-1">📦 Mặt hàng đã tính – Quý ${c.i + 1} (${sh(c.from)}→${sh(c.to)})</div>`;
+    [['P', 'Premium'], ['M', 'Mainstream']].forEach(([k, n]) => {
+      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c); if (!items.length && !(k === 'P' ? c.P : c.M)) return;
+      o += `<div class="font-bold mt-1.5 ${k === 'P' ? 'text-amber-700' : 'text-blue-700'}">${n}: ${f(k === 'P' ? c.aP : c.aM)} két</div>`;
+      o += items.length ? items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('') : '<div class="text-gray-400">Chưa có đơn trong kỳ</div>';
+    });
+    o += `<div class="text-gray-400 mt-1.5">Quy đổi theo thể tích: 1 két chuẩn = 24×330ml (7,92 lít) → thùng 20×330 = 0,83 · 24×250 = 0,76 · 20×250 = 0,63. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng hàng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác (không thuộc HĐ).` : ''}</div></div>`;
+    o += '<div><div class="font-bold text-gray-700 mb-1">Các quý</div>' + v.per.map(p => `<div class="flex justify-between py-0.5 ${p === c ? 'font-bold text-gray-900' : 'text-gray-500'}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + '</div>';
+    if (h.val || h.cP || h.cM) o += `<div class="text-gray-400">${h.val ? 'Giá trị HĐ: ' + f(h.val) + ' đ · ' : ''}CPC Premium ${f(h.cP)} · Mainstream ${f(h.cM)} đ/két</div>`;
+    if (canEdit(h)) o += `<div class="flex gap-2"><button onclick="hdgForm(${i})" class="flex-1 py-2 bg-white border border-blue-200 text-blue-700 rounded-xl font-bold">✎ Sửa</button><button onclick="hdgDel(${i})" class="flex-1 py-2 bg-white border border-red-200 text-red-600 rounded-xl font-bold">🗑 Xóa</button></div>`;
+    return o + '</div>';
+  }
+  function R() {
+    if (S.form) return;
+    const base = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map(h => Object.assign({ h }, view(h)));
+    const n7 = base.filter(v => v.rank === 0 && v.cur.left <= 7).length, n15 = base.filter(v => v.rank === 0 && v.cur.left > 7 && v.cur.left <= 15).length, q = stripVN(S.q);
+    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
+    V.sort((a, b) => a.rank - b.rank || a.cur.left - b.cur.left);
+    const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold ${S.f === k ? 'bg-[#1F4E79] text-white' : 'bg-white border border-gray-200 text-gray-600'}">${t}</button>`;
+    let h = `<div class="flex gap-1.5 mb-2.5"><button onclick="hdgForm()" class="flex-1 py-2.5 bg-[#1F4E79] text-white rounded-xl text-xs font-bold active:scale-95">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2.5 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold active:scale-95">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2.5 px-3 bg-gray-200 rounded-xl text-xs font-bold active:scale-95">⬇ Mẫu</button></div>`;
+    if (n7 || n15) h += `<button onclick="hdgSet('f','SOON')" class="w-full text-left mb-2.5 p-3 rounded-2xl ${n7 ? 'bg-red-600' : 'bg-orange-500'} text-white text-xs font-bold shadow">${n7 ? `🔥 ${n7} HĐ chốt quý trong 7 ngày tới` : ''}${n7 && n15 ? '<br>' : ''}${n15 ? `⏰ ${n15} HĐ chốt quý trong 8–15 ngày` : ''}<span class="block text-[10px] font-medium opacity-90 mt-0.5">Chạm để lọc các HĐ còn thiếu sắp chốt</span></button>`;
+    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
+    if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào phù hợp. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
+    V.forEach((v, i) => {
+      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15, a = alertOf(c), nx = v.per[c.i + 1], d = c.left + 1;
+      const warn = [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
+      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-3"><div onclick="hdgTog(${i})"><div class="px-3 py-2 text-[11px] font-bold flex gap-1.5 ${a[0]}"><span>${a[1]}</span><span class="flex-1">${a[2]}</span></div><div class="p-3"><div class="font-black text-[15px] text-gray-800 truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div><div class="text-[11px] text-gray-500 mt-1.5">Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
+      if (c.st === 'act' && !c.ok) h += `<div class="mt-2.5 text-[11px] bg-amber-50 text-amber-800 rounded-lg px-2.5 py-1.5">💡 Cần ~${[c.sP ? f(c.sP / d) + ' két Premium' : '', c.sM ? f(c.sM / d) + ' két Mainstream' : ''].filter(Boolean).join(' · ')} mỗi ngày (${d} ngày còn lại, kể cả hôm nay)</div>`;
+      if (c.st === 'act' && c.left <= 15 && nx) h += `<div class="mt-1.5 text-[11px] bg-indigo-50 text-indigo-700 rounded-lg px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
+      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-2">⚠ ${warn.join(' · ')}</div>`;
+      h += `<div class="text-center text-[10px] text-blue-600 font-bold mt-2">${o ? '▲ Thu gọn' : '▼ Chi tiết · mặt hàng đã tính · gợi ý bù'}</div></div></div>${o ? detail(v, i) : ''}</div>`;
+    });
+    $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder*="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
+  }
+  window.hdgSet = (k, v, foc) => { S[k] = v; S._focus = foc; R(); };
+  window.hdgTog = i => { const k = V[i].h.code + V[i].h.start; S.open = S.open === k ? null : k; R(); };
+
+  // ---- tải / lưu (mỗi HĐ 1 dòng riêng trên Cloud để nhiều người nhập không ghi đè nhau) ----
+  const hid = h => 'HDG-' + h.code + '-' + h.start;
+  async function save(h, old) {
+    await sbPost({ id: hid(h), master: { hdg: h }, sec: [], promo: [], updated_at: new Date().toLocaleString('vi-VN') });
+    if (old && hid(old) !== hid(h)) await sbDeleteRow(hid(old));
+  }
+  async function load() {
+    $('hdgBody').innerHTML = '<p class="p-6 text-center text-sm text-gray-400">Đang tải HĐ…</p>';
+    try { const r = await sbGet('sales_data?id=like.HDG-*&select=id,master'); H = (r || []).map(x => x.master && x.master.hdg).filter(Boolean); }
+    catch (e) { showToast('Không tải được HĐ: ' + e.message, 'error'); H = []; }
+    const need = new Set(); H.forEach(h => periods(h).forEach(p => p.months.forEach(m => { if (MONTH_META[m]) need.add(m); })));
+    for (const m of need) { try { await ensureMonthLoaded(m); } catch (e) { } }
+    R();
+  }
+  window.hdgOpen = () => { S.form = false; S.O = null; $('hdgRoot').classList.remove('hidden'); document.body.style.overflow = 'hidden'; load(); };
+  window.hdgClose = () => { $('hdgRoot').classList.add('hidden'); document.body.style.overflow = ''; };
+  window.hdgDel = async i => {
+    const h = V[i].h; if (!confirm('Xóa HĐ ' + (h.name || h.code) + '?')) return;
+    try { await sbDeleteRow(hid(h)); H = H.filter(x => hid(x) !== hid(h)); showToast('Đã xóa HĐ'); R(); } catch (e) { showToast(e.message, 'error'); }
+  };
+
+  // ---- form thêm / sửa ----
+  function outlets() {
+    if (S.O) return S.O; const m = {};
+    Object.keys(MONTH_STORE).forEach(ym => (MONTH_STORE[ym].sec || []).forEach(x => { if (x.code && !m[x.code]) m[x.code] = { code: x.code, name: x.name, sr: x.sr }; }));
+    return (S.O = Object.values(m).sort((a, b) => ((b.sr === mySR()) - (a.sr === mySR())) || a.name.localeCompare(b.name)));
+  }
+  const IN = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:border-blue-500 focus:outline-none';
+  const pn = id => { const e = $(id); return e ? (+String(e.value).replace(/\./g, '').replace(',', '.') || 0) : 0; };
+  const fv = n => n ? (+n).toLocaleString('vi-VN') : '';
+  window.hdgFmt = el => { const d = el.value.replace(/\D/g, ''); el.value = d ? (+d).toLocaleString('vi-VN') : ''; };
+  window.hdgForm = i => {
+    const e = i == null ? null : V[i].h; S.edit = e; S.form = true;
+    const h = e || { code: '', name: '', sr: mySR(), start: currentYM(), type: 12, val: '', aP: '', aM: '', cP: '', cM: '', qp: [], qm: [] };
+    const [sy, sm] = h.start.split('-').map(Number), yr = new Date().getFullYear();
+    const lab = (t, o) => `<label class="text-[11px] font-bold text-gray-500 block mb-1 mt-3">${t}${o ? ` <span class="font-medium text-gray-400">(${o})</span>` : ''}</label>`;
+    const sec = (ico, t, body) => `<div class="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm mb-3"><div class="flex items-center gap-2"><span class="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center text-sm">${ico}</span><b class="text-sm text-gray-800">${t}</b></div>${body}</div>`;
+    const money = (id, v, ph) => `<input id="${id}" type="text" inputmode="numeric" value="${fv(v)}" placeholder="${ph}" oninput="hdgFmt(this)" class="${IN}">`;
+    const qb = (k, col, name, arr) => `<div class="mt-3 rounded-xl border ${col} p-2.5"><div class="flex justify-between items-center mb-1.5"><b class="text-xs">${name}</b><span id="hSum${k}" class="text-[11px]"></span></div><div class="grid grid-cols-4 gap-1.5">${[0, 1, 2, 3].map(j => `<div><div class="text-[9px] text-gray-400 leading-tight mb-0.5" data-q="${j}">Q${j + 1}</div><input id="hQ${k}${j}" type="text" inputmode="numeric" value="${fv((arr || [])[j])}" oninput="hdgSum()" class="${IN} !px-1 text-center font-bold"></div>`).join('')}</div><div class="flex gap-1.5 mt-2 items-end"><div class="flex-1"><div class="text-[10px] text-gray-400 mb-0.5">Target năm (không bắt buộc)</div><input id="hA${k}" type="text" inputmode="numeric" value="${fv(h['a' + k])}" oninput="hdgSum()" class="${IN} !py-2"></div><button type="button" onclick="hdgAuto('${k}')" class="px-3 py-2.5 bg-white border border-gray-300 rounded-xl text-[11px] font-bold active:scale-95">↻ Tự chia</button></div></div>`;
+    $('hdgBody').innerHTML = `<div class="pb-24"><div class="font-black text-base text-gray-800 mb-3">${e ? 'Sửa HĐ' : 'Thêm HĐ Gold'}</div>
+      ${sec('🏪', 'Quán', `<input id="hS" oninput="hdgSug()" placeholder="🔍 Tìm mã / tên outlet…" class="${IN} mt-2.5"><div id="hSug" class="max-h-44 overflow-y-auto border border-gray-200 rounded-xl mt-1.5 text-xs divide-y"></div>
+        <div class="grid grid-cols-2 gap-2"><div>${lab('Mã outlet')}<input id="hC" value="${esc(h.code)}" class="${IN}"></div><div>${lab('Tên outlet')}<input id="hN" value="${esc(h.name)}" class="${IN}"></div></div>
+        <div class="text-[10px] text-gray-400 mt-1">Chọn trong gợi ý (lấy từ các tháng đang chọn) hoặc gõ tay mã + tên.</div>
+        ${isMgr() ? lab('SR phụ trách') + `<select id="hSR" class="${IN}">${TEAM_SRS.map(k => `<option value="${esc(k)}" ${h.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>` : ''}`)}
+      ${sec('📝', 'Hợp đồng', `${lab('Loại HĐ')}<input type="hidden" id="hT" value="${+h.type}"><div class="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl">${[12, 13].map(t => `<button type="button" id="hT${t}" onclick="hdgType(${t})" class="py-2 rounded-lg text-xs font-bold">${t} tháng${t === 13 ? ' (Q1 = 4 tháng)' : ''}</button>`).join('')}</div>
+        ${lab('Tháng bắt đầu')}<div class="grid grid-cols-2 gap-2"><select id="hM" onchange="hdgRange()" class="${IN}">${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${k + 1 === sm ? 'selected' : ''}>Tháng ${k + 1}</option>`).join('')}</select><select id="hY" onchange="hdgRange()" class="${IN}">${[...new Set([yr - 1, yr, yr + 1, sy])].sort().map(y => `<option ${y === sy ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+        <div id="hRange" class="text-[11px] text-blue-700 bg-blue-50 rounded-lg px-2.5 py-1.5 mt-2"></div>
+        ${lab('Giá trị HĐ của quán (VNĐ)', 'không bắt buộc')}${money('hV', h.val, 'VD: 80.000.000')}`)}
+      ${sec('🎯', 'Chỉ tiêu từng quý <span class="font-medium text-gray-400 text-[11px]">(két chuẩn 24×330ml)</span>', qb('P', 'border-amber-200 bg-amber-50/40', 'Premium', h.qp) + qb('M', 'border-blue-200 bg-blue-50/40', 'Mainstream', h.qm) + '<div class="text-[10px] text-gray-400 mt-2">Có thể nhập thẳng từng quý nếu không nhớ target năm. “Tự chia”: 12 tháng chia đều; 13 tháng giữ Q1 đã nhập (hoặc 4/13) rồi chia 3 quý sau. HĐ không có Mainstream thì để trống.</div>')}
+      ${sec('💰', 'Phí CPC (đ/két) <span class="font-medium text-gray-400 text-[11px]">không bắt buộc</span>', `<div class="grid grid-cols-2 gap-2"><div>${lab('Premium')}${money('hCP', h.cP, '50.400')}</div><div>${lab('Mainstream')}${money('hCM', h.cM, '15.000')}</div></div>`)}
+      <div class="fixed bottom-0 inset-x-0 max-w-xl mx-auto bg-white border-t p-3 flex gap-2"><button onclick="hdgCancel()" class="flex-1 py-3 bg-gray-100 rounded-xl text-sm font-bold">Hủy</button><button onclick="hdgSave()" class="flex-[2] py-3 bg-[#1F4E79] text-white rounded-xl text-sm font-bold active:scale-95">Lưu HĐ</button></div></div>`;
+    window.hdgType(+h.type); window.hdgSug(); window.hdgSum();
+  };
+  window.hdgType = t => {
+    $('hT').value = t; [12, 13].forEach(x => { $('hT' + x).className = 'py-2 rounded-lg text-xs font-bold ' + (x === t ? 'bg-white text-blue-700 shadow' : 'text-gray-500'); }); window.hdgRange();
+  };
+  window.hdgRange = () => {
+    const start = $('hY').value + '-' + String($('hM').value).padStart(2, '0'), per = periods({ start, type: +$('hT').value, qp: [], qm: [] });
+    $('hRange').textContent = 'HĐ ' + sh(start) + ' → ' + sh(per[3].to) + ' · ' + per.map(p => 'Q' + (p.i + 1) + ' ' + p.from.slice(5) + '–' + p.to.slice(5)).join(' · ');
+    document.querySelectorAll('[data-q]').forEach(el => { const p = per[+el.dataset.q]; el.textContent = 'Q' + (p.i + 1) + ' · ' + p.from.slice(5) + '→' + p.to.slice(5); });
+  };
+  window.hdgCancel = () => { S.form = false; R(); };
+  window.hdgSug = () => {
+    const q = stripVN($('hS').value), l = outlets().filter(o => !q || stripVN(o.code + ' ' + o.name).includes(q)).slice(0, 40); $('hSug').classList.remove('hidden');
+    $('hSug').innerHTML = l.length ? l.map(o => `<div onclick="hdgPick('${esc(o.code)}')" class="px-3 py-2 active:bg-blue-50"><b>${esc(o.name)}</b><div class="text-[10px] text-gray-400">${esc(o.code)} · ${esc(TEAM_SR_MAP[o.sr] || o.sr)}</div></div>`).join('') : '<div class="p-3 text-gray-400">Không thấy – gõ tay mã và tên bên dưới</div>';
+  };
+  window.hdgPick = c => { const o = outlets().find(x => x.code === c); if (o) { $('hC').value = o.code; $('hN').value = o.name; $('hS').value = o.name; $('hSug').classList.add('hidden'); } };
+  window.hdgSum = () => ['P', 'M'].forEach(k => {
+    const A = pn('hA' + k), s = [0, 1, 2, 3].reduce((a, j) => a + pn('hQ' + k + j), 0);
+    $('hSum' + k).innerHTML = (A || s) ? `Tổng: <b style="color:${!A || s === A ? '#16a34a' : '#dc2626'}">${f(s)}</b>${A && s !== A ? ` <span class="text-red-600">≠ ${f(A)}</span>` : ''}` : '';
+  });
+  window.hdgAuto = k => {
+    const A = pn('hA' + k), t = +$('hT').value; if (!A) return showToast('Nhập target năm để tự chia', 'info');
+    split(A, t, t === 13 && $('hQ' + k + '0').value ? pn('hQ' + k + '0') : null).forEach((v, j) => { $('hQ' + k + j).value = v || ''; }); window.hdgSum();
+  };
+  window.hdgSave = async () => {
+    const g = id => $(id) ? $(id).value.trim() : '', code = g('hC'), start = $('hY').value + '-' + String($('hM').value).padStart(2, '0'), type = +g('hT'), sum = a => a.reduce((x, y) => x + y, 0);
+    if (!code) return showToast('Cần mã outlet', 'error');
+    let qp = [0, 1, 2, 3].map(j => pn('hQP' + j)), qm = [0, 1, 2, 3].map(j => pn('hQM' + j));
+    if (!sum(qp) && pn('hAP')) qp = split(pn('hAP'), type); if (!sum(qm) && pn('hAM')) qm = split(pn('hAM'), type);
+    if (!sum(qp) && !sum(qm)) return showToast('Nhập chỉ tiêu ít nhất 1 quý', 'error');
+    const h = { code, name: g('hN') || code, sr: isMgr() ? g('hSR') : mySR(), start, type, val: pn('hV'), aP: pn('hAP') || sum(qp), aM: pn('hAM') || sum(qm), cP: pn('hCP'), cM: pn('hCM'), qp, qm, by: currentUser && currentUser.fullname };
+    if (!h.sr) return showToast('Thiếu SR phụ trách', 'error');
+    if (H.some(x => hid(x) === hid(h) && (!S.edit || hid(S.edit) !== hid(h))) && !confirm('Đã có HĐ cùng outlet và tháng bắt đầu. Ghi đè?')) return;
+    try { await save(h, S.edit); H = H.filter(x => hid(x) !== hid(h) && (!S.edit || hid(x) !== hid(S.edit))).concat(h); S.form = false; S.O = null; showToast('Đã lưu HĐ'); await load(); }
+    catch (e) { showToast('Lưu lỗi: ' + e.message, 'error'); }
+  };
+
+  // ---- file mẫu & tải file HĐ ----
+  window.hdgTpl = () => {
+    const ws = XLSX.utils.aoa_to_sheet([['Mã outlet', 'Tên outlet', 'SR (tên đầy đủ)', 'Tháng bắt đầu (MM/YYYY)', 'Loại (12 hoặc 13)', 'Giá trị HĐ', 'Target năm Premium', 'Target năm Mainstream', 'CPC Premium', 'CPC Mainstream', 'P Q1', 'P Q2', 'P Q3', 'P Q4', 'M Q1', 'M Q2', 'M Q3', 'M Q4']]);
+    const gd = XLSX.utils.aoa_to_sheet([['Mỗi dòng = 1 HĐ. Cột K-R (chỉ tiêu quý) để trống thì app tự chia: 12 tháng chia đều; 13 tháng quý đầu = 4/13 target năm.'], ['Target không có thì để 0. Trùng mã outlet + tháng bắt đầu sẽ được cập nhật, không tạo thêm.'], ['SR nhập file chỉ lưu được HĐ của chính mình.']]);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'HD_Gold'); XLSX.utils.book_append_sheet(wb, gd, 'Huong_dan'); XLSX.writeFile(wb, 'HD_Gold_mau.xlsx');
+  };
+  const pm = v => {
+    if (v == null || v === '') return ''; if (typeof v === 'number' && v > 30000) return ymFromDate(parseExcelDate(v));
+    const s = String(v).trim(); let m = s.match(/^(\d{1,2})[\/\-](\d{4})$/); if (m) return ymOf(m[2], m[1]);
+    m = s.match(/^(\d{4})[\/\-](\d{1,2})$/); return m ? ymOf(m[1], m[2]) : ymFromDate(s);
+  };
+  window.hdgImport = async inp => {
+    const file = inp.files[0]; inp.value = ''; if (!file) return; let add = 0, upd = 0, bad = 0;
+    try {
+      const wb = XLSX.read(await file.arrayBuffer()), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+      for (const r of rows) {
+        const code = String(r[0] || '').trim(); if (!code || /^ma\s/.test(stripVN(code) + ' ')) continue;
+        const n = i => +r[i] || 0, start = pm(r[3]), type = +r[4] === 13 ? 13 : 12, sr = isMgr() ? resolveSR(r[2]) : mySR();
+        if (!start || !sr) { bad++; continue; }
+        const aP = n(6), aM = n(7); let qp = [10, 11, 12, 13].map(n), qm = [14, 15, 16, 17].map(n);
+        if (!qp.some(Boolean)) qp = split(aP, type); if (!qm.some(Boolean)) qm = split(aM, type);
+        const h = { code, name: String(r[1] || code).trim(), sr, start, type, val: n(5), aP: aP || qp.reduce((a, b) => a + b, 0), aM: aM || qm.reduce((a, b) => a + b, 0), cP: n(8), cM: n(9), qp, qm, by: currentUser && currentUser.fullname };
+        H.some(x => hid(x) === hid(h)) ? upd++ : add++; await save(h);
+      }
+      showToast(`Thêm ${add}, cập nhật ${upd}${bad ? ', lỗi ' + bad + ' dòng (thiếu tháng/SR)' : ''}`, bad ? 'error' : 'success', 4000);
+    } catch (e) { showToast('Lỗi file: ' + e.message, 'error'); }
+    load();
+  };
+})();
+</script>
+
 </body>
 </html>
