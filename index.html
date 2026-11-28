@@ -4293,30 +4293,38 @@
 
   // ---- sản lượng két chuẩn theo outlet × tháng (bỏ Xuat Free; trả hàng tự trừ) ----
   const cat = t => /huda/i.test(t) ? 'M' : (/tuborg|1664|carlsberg|somersby|pasteur/i.test(t) ? 'P' : '');
+  const f2 = n => (Math.round((n || 0) * 100) / 100).toLocaleString('vi-VN');
+  const PACKS = [['24×330ml', 1], ['20×330ml', 6.6 / 7.92], ['24×250ml', 6 / 7.92], ['20×250ml', 5 / 7.92]];
+  const dm = d => String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
   function agg(ym) {
     const s = MONTH_STORE[ym]; if (!s) return null;
     const k = ym + '|' + s._u + '|' + (s.sec || []).length; if (AG[ym] && AG[ym].k === k) return AG[ym];
-    const m = {}, other = {}; let leg = false;
+    const m = {}, fr = {}, ot = {}; let leg = false;
     (s.sec || []).forEach(x => {
-      if (!x.oc) leg = true; if (x.fr) return;
-      const c = cat((x.brand || '') + ' ' + (x.product || ''));
-      if (!c) { other[x.code] = (other[x.code] || 0) + (x.vol || 0) / STD; return; }
-      const o = m[x.code] || (m[x.code] = { P: 0, M: 0 }); o[c] += (x.vol || 0) / STD;
+      if (!x.oc) leg = true;
+      if (x.fr) { fr[x.code] = (fr[x.code] || 0) + (x.qty || 0); return; }
+      const c = cat((x.brand || '') + ' ' + (x.product || '')), cs = (x.vol || 0) / STD;
+      if (!c) { ot[x.code] = (ot[x.code] || 0) + cs; return; }
+      const o = m[x.code] || (m[x.code] = { P: 0, M: 0, it: {} }); o[c] += cs;
+      const i = o.it[x.product] || (o.it[x.product] = { k: c, q: 0, c: 0 }); i.q += x.qty || 0; i.c += cs;
     });
-    return (AG[ym] = { k, m, leg, other });
+    return (AG[ym] = { k, m, leg, fr, ot });
   }
   function view(h) {
     const per = periods(h), now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     per.forEach(p => {
       const [y, m] = p.to.split('-').map(Number), [fy, fm] = p.from.split('-').map(Number);
-      p.end = new Date(y, m, 0); p.beg = new Date(fy, fm - 1, 1); p.aP = 0; p.aM = 0; p.miss = []; p.leg = false;
+      p.end = new Date(y, m, 0); p.beg = new Date(fy, fm - 1, 1); p.aP = 0; p.aM = 0; p.miss = []; p.leg = false; p.it = {}; p.fr = 0; p.ot = 0;
       p.months.forEach(ym => {
         const a = MONTH_STORE[ym] && agg(ym);
         if (!a) { if (p.beg <= t0) p.miss.push(ym); return; }
-        if (a.leg) p.leg = true; const o = a.m[h.code]; if (o) { p.aP += o.P; p.aM += o.M; }
+        if (a.leg) p.leg = true; p.fr += a.fr[h.code] || 0; p.ot += a.ot[h.code] || 0;
+        const o = a.m[h.code]; if (!o) return; p.aP += o.P; p.aM += o.M;
+        for (const n in o.it) { const i = o.it[n], t = p.it[n] || (p.it[n] = { k: i.k, q: 0, c: 0 }); t.q += i.q; t.c += i.c; }
       });
-      p.left = Math.round((p.end - t0) / 864e5); p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
-      p.sP = Math.max(0, p.P - p.aP); p.sM = Math.max(0, p.M - p.aM); p.ok = !p.sP && !p.sM;
+      p.left = Math.round((p.end - t0) / 864e5); p.until = Math.round((p.beg - t0) / 864e5);
+      p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
+      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10); p.ok = !p.sP && !p.sM;
     });
     const cur = per.find(p => p.st === 'act') || per.find(p => p.st === 'wait') || per[per.length - 1];
     return { per, cur, rank: cur.st === 'act' ? (cur.ok ? 1 : 0) : (cur.st === 'wait' ? 2 : 3) };
@@ -4325,33 +4333,61 @@
   // ---- giao diện danh sách ----
   const bar = (l, a, t, s, late) => {
     if (!t) return ''; const pc = Math.max(0, Math.min(100, a / t * 100)), c = a >= t ? '#16a34a' : (late ? '#dc2626' : '#f59e0b');
-    return `<div class="mt-1.5"><div class="flex justify-between text-[11px]"><b>${l}</b><span>${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b></span></div><div class="h-2 rounded bg-gray-100 mt-0.5"><div class="h-2 rounded" style="width:${pc}%;background:${c}"></div></div></div>`;
+    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px]"><b class="text-gray-700">${l}</b><span class="text-gray-500">${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b> · ${Math.round(pc)}%</span></div><div class="h-2.5 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${c}"></div></div></div>`;
   };
+  function alertOf(c) {
+    const q = 'Quý ' + (c.i + 1), need = [c.sP ? f(c.sP) + ' Premium' : '', c.sM ? f(c.sM) + ' Mainstream' : ''].filter(Boolean).join(' · ');
+    if (c.st === 'act') {
+      if (c.ok) return ['bg-green-50 text-green-700', '✔', `Đã đạt chỉ tiêu ${q} · còn ${c.left} ngày`];
+      if (c.left <= 7) return ['bg-red-600 text-white', '🔥', `CHỐT ${q.toUpperCase()} ${c.left <= 0 ? 'HÔM NAY' : 'SAU ' + c.left + ' NGÀY'} (${dm(c.end)}) · thiếu ${need}`];
+      if (c.left <= 15) return ['bg-orange-500 text-white', '⏰', `Sắp chốt ${q} (${dm(c.end)}) · còn ${c.left} ngày · thiếu ${need}`];
+      return ['bg-blue-50 text-blue-700', '📅', `${q} đang chạy · chốt ${dm(c.end)} · còn ${c.left} ngày · thiếu ${need}`];
+    }
+    if (c.st === 'wait') return ['bg-indigo-50 text-indigo-700', '🔜', `${q} bắt đầu sau ${c.until} ngày (${dm(c.beg)})`];
+    return ['bg-gray-100 text-gray-600', '⏹', `Đã hết kỳ ${q} · ${c.ok ? 'đạt chỉ tiêu' : 'chưa đạt'}`];
+  }
+  const eq = s => PACKS.map(([n, k]) => `<b>${Math.ceil(s / k).toLocaleString('vi-VN')}</b> thùng ${n}`).join(' · ');
+  function detail(v, i) {
+    const c = v.cur, h = v.h; let o = '<div class="border-t bg-gray-50/60 p-3 text-[11px] space-y-3">';
+    if (c.st === 'act' && !c.ok) {
+      o += `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800 mb-1">💡 Gợi ý bù số còn thiếu</div>`;
+      [['Premium', c.sP], ['Mainstream', c.sM]].forEach(([n, s]) => { if (s) o += `<div class="mt-1">Thiếu <b>${f(s)}</b> két ${n} ≈ ${eq(s)}</div>`; });
+      o += '</div>';
+    }
+    o += `<div><div class="font-bold text-gray-700 mb-1">📦 Mặt hàng đã tính – Quý ${c.i + 1} (${sh(c.from)}→${sh(c.to)})</div>`;
+    [['P', 'Premium'], ['M', 'Mainstream']].forEach(([k, n]) => {
+      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c); if (!items.length && !(k === 'P' ? c.P : c.M)) return;
+      o += `<div class="font-bold mt-1.5 ${k === 'P' ? 'text-amber-700' : 'text-blue-700'}">${n}: ${f(k === 'P' ? c.aP : c.aM)} két</div>`;
+      o += items.length ? items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('') : '<div class="text-gray-400">Chưa có đơn trong kỳ</div>';
+    });
+    o += `<div class="text-gray-400 mt-1.5">Quy đổi theo thể tích: 1 két chuẩn = 24×330ml (7,92 lít) → thùng 20×330 = 0,83 · 24×250 = 0,76 · 20×250 = 0,63. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng hàng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác (không thuộc HĐ).` : ''}</div></div>`;
+    o += '<div><div class="font-bold text-gray-700 mb-1">Các quý</div>' + v.per.map(p => `<div class="flex justify-between py-0.5 ${p === c ? 'font-bold text-gray-900' : 'text-gray-500'}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + '</div>';
+    if (h.val || h.cP || h.cM) o += `<div class="text-gray-400">${h.val ? 'Giá trị HĐ: ' + f(h.val) + ' đ · ' : ''}CPC Premium ${f(h.cP)} · Mainstream ${f(h.cM)} đ/két</div>`;
+    if (canEdit(h)) o += `<div class="flex gap-2"><button onclick="hdgForm(${i})" class="flex-1 py-2 bg-white border border-blue-200 text-blue-700 rounded-xl font-bold">✎ Sửa</button><button onclick="hdgDel(${i})" class="flex-1 py-2 bg-white border border-red-200 text-red-600 rounded-xl font-bold">🗑 Xóa</button></div>`;
+    return o + '</div>';
+  }
   function R() {
     if (S.form) return;
-    V = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map((h, i) => Object.assign({ h }, view(h)));
-    const q = stripVN(S.q);
-    V = V.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
+    const base = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map(h => Object.assign({ h }, view(h)));
+    const n7 = base.filter(v => v.rank === 0 && v.cur.left <= 7).length, n15 = base.filter(v => v.rank === 0 && v.cur.left > 7 && v.cur.left <= 15).length, q = stripVN(S.q);
+    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
     V.sort((a, b) => a.rank - b.rank || a.cur.left - b.cur.left);
-    const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${S.f === k ? 'bg-blue-600 text-white' : 'bg-white border text-gray-600'}">${t}</button>`;
-    let h = `<div class="flex gap-1.5 mb-2"><button onclick="hdgForm()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2 px-3 bg-gray-200 rounded-xl text-xs font-bold">⬇ Mẫu</button></div>`;
-    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border rounded-lg px-2 py-1.5 text-xs mb-2 bg-white"><option value="ALL">Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
-    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="Tìm mã / tên outlet…" class="w-full border rounded-lg px-3 py-2 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
-    if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
+    const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold ${S.f === k ? 'bg-[#1F4E79] text-white' : 'bg-white border border-gray-200 text-gray-600'}">${t}</button>`;
+    let h = `<div class="flex gap-1.5 mb-2.5"><button onclick="hdgForm()" class="flex-1 py-2.5 bg-[#1F4E79] text-white rounded-xl text-xs font-bold active:scale-95">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2.5 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold active:scale-95">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2.5 px-3 bg-gray-200 rounded-xl text-xs font-bold active:scale-95">⬇ Mẫu</button></div>`;
+    if (n7 || n15) h += `<button onclick="hdgSet('f','SOON')" class="w-full text-left mb-2.5 p-3 rounded-2xl ${n7 ? 'bg-red-600' : 'bg-orange-500'} text-white text-xs font-bold shadow">${n7 ? `🔥 ${n7} HĐ chốt quý trong 7 ngày tới` : ''}${n7 && n15 ? '<br>' : ''}${n15 ? `⏰ ${n15} HĐ chốt quý trong 8–15 ngày` : ''}<span class="block text-[10px] font-medium opacity-90 mt-0.5">Chạm để lọc các HĐ còn thiếu sắp chốt</span></button>`;
+    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
+    if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào phù hợp. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
     V.forEach((v, i) => {
-      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15;
-      const badge = c.st === 'act' ? `<span class="text-[11px] font-black ${c.ok ? 'text-green-600' : (late ? 'text-red-600' : 'text-amber-600')}">${c.ok ? '✔ Đạt' : 'còn ' + c.left + ' ngày'}</span>` : `<span class="text-[11px] font-bold text-gray-400">${c.st === 'wait' ? 'chưa tới kỳ' : 'đã hết kỳ'}</span>`;
-      h += `<div onclick="hdgTog(${i})" class="bg-white rounded-2xl p-3 border mb-2 shadow-sm"><div class="flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div></div>${badge}</div><div class="text-[11px] text-gray-500 mt-1">Quý ${c.i + 1} (${sh(c.from)} → ${sh(c.to)}) · chốt ${String(c.end.getDate()).padStart(2, '0')}/${sh(c.to)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
+      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15, a = alertOf(c), nx = v.per[c.i + 1], d = c.left + 1;
       const warn = [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
-      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-1.5">⚠ ${warn.join(' · ')}</div>`;
-      if (o) {
-        h += '<div class="mt-2 border-t pt-2 text-[11px] space-y-1">' + v.per.map(p => `<div class="flex justify-between ${p === c ? 'font-bold' : ''}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + `<div class="text-gray-400">Giá trị HĐ: ${f(v.h.val)} · CPC P ${f(v.h.cP)} / M ${f(v.h.cM)}</div>`;
-        if (canEdit(v.h)) h += `<div class="flex gap-2 pt-1"><button onclick="event.stopPropagation();hdgForm(${i})" class="flex-1 py-1.5 bg-blue-50 text-blue-700 rounded-lg font-bold">Sửa</button><button onclick="event.stopPropagation();hdgDel(${i})" class="flex-1 py-1.5 bg-red-50 text-red-600 rounded-lg font-bold">Xóa</button></div>`;
-        h += '</div>';
-      }
-      h += '</div>';
+      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-3"><div onclick="hdgTog(${i})"><div class="px-3 py-2 text-[11px] font-bold flex gap-1.5 ${a[0]}"><span>${a[1]}</span><span class="flex-1">${a[2]}</span></div><div class="p-3"><div class="font-black text-[15px] text-gray-800 truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div><div class="text-[11px] text-gray-500 mt-1.5">Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
+      if (c.st === 'act' && !c.ok) h += `<div class="mt-2.5 text-[11px] bg-amber-50 text-amber-800 rounded-lg px-2.5 py-1.5">💡 Cần ~${[c.sP ? f(c.sP / d) + ' két Premium' : '', c.sM ? f(c.sM / d) + ' két Mainstream' : ''].filter(Boolean).join(' · ')} mỗi ngày (${d} ngày còn lại, kể cả hôm nay)</div>`;
+      if (c.st === 'act' && c.left <= 15 && nx) h += `<div class="mt-1.5 text-[11px] bg-indigo-50 text-indigo-700 rounded-lg px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
+      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-2">⚠ ${warn.join(' · ')}</div>`;
+      h += `<div class="text-center text-[10px] text-blue-600 font-bold mt-2">${o ? '▲ Thu gọn' : '▼ Chi tiết · mặt hàng đã tính · gợi ý bù'}</div></div></div>${o ? detail(v, i) : ''}</div>`;
     });
-    $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder^="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
+    $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder*="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
   }
   window.hdgSet = (k, v, foc) => { S[k] = v; S._focus = foc; R(); };
   window.hdgTog = i => { const k = V[i].h.code + V[i].h.start; S.open = S.open === k ? null : k; R(); };
@@ -4383,51 +4419,61 @@
     Object.keys(MONTH_STORE).forEach(ym => (MONTH_STORE[ym].sec || []).forEach(x => { if (x.code && !m[x.code]) m[x.code] = { code: x.code, name: x.name, sr: x.sr }; }));
     return (S.O = Object.values(m).sort((a, b) => ((b.sr === mySR()) - (a.sr === mySR())) || a.name.localeCompare(b.name)));
   }
+  const IN = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:bg-white focus:border-blue-500 focus:outline-none';
+  const pn = id => { const e = $(id); return e ? (+String(e.value).replace(/\./g, '').replace(',', '.') || 0) : 0; };
+  const fv = n => n ? (+n).toLocaleString('vi-VN') : '';
+  window.hdgFmt = el => { const d = el.value.replace(/\D/g, ''); el.value = d ? (+d).toLocaleString('vi-VN') : ''; };
   window.hdgForm = i => {
     const e = i == null ? null : V[i].h; S.edit = e; S.form = true;
     const h = e || { code: '', name: '', sr: mySR(), start: currentYM(), type: 12, val: '', aP: '', aM: '', cP: '', cM: '', qp: [], qm: [] };
-    const inp = (id, v, t, ph) => `<input id="${id}" type="${t || 'number'}" inputmode="${t ? 'text' : 'decimal'}" value="${esc(v)}" placeholder="${ph || ''}" class="w-full border rounded-lg px-2 py-1.5 text-sm">`;
-    const lab = t => `<label class="text-[11px] font-bold text-gray-500 block mb-0.5 mt-2">${t}</label>`;
-    const qs = k => [0, 1, 2, 3].map(j => `<div>${`<div class="text-[10px] text-gray-400">Q${j + 1}</div>`}<input id="hQ${k}${j}" type="number" inputmode="decimal" value="${(h['q' + k.toLowerCase()] || [])[j] || ''}" ${j === 0 ? 'oninput="hdgAuto(1)"' : 'oninput="hdgSum()"'} class="w-full border rounded-lg px-1.5 py-1.5 text-sm"></div>`).join('');
-    $('hdgBody').innerHTML = `<div class="bg-white rounded-2xl p-3 border"><div class="font-black text-sm mb-1">${e ? 'Sửa HĐ' : 'Thêm HĐ Gold'}</div>
-      ${lab('Tìm outlet (mã hoặc tên) rồi chọn trong danh sách')}<input id="hS" oninput="hdgSug()" placeholder="Gõ mã / tên outlet…" class="w-full border rounded-lg px-2 py-1.5 text-sm"><div id="hSug" class="max-h-44 overflow-y-auto border rounded-lg mt-1 text-xs"></div>
-      <div class="grid grid-cols-2 gap-2">${`<div>${lab('Mã outlet')}${inp('hC', h.code, 'text')}</div><div>${lab('Tên outlet')}${inp('hN', h.name, 'text')}</div>`}</div>
-      <div class="text-[10px] text-gray-400 mt-0.5">Gợi ý lấy từ các tháng đang chọn; không thấy outlet thì gõ tay mã và tên.</div>
-      ${isMgr() ? lab('SR phụ trách') + `<select id="hSR" class="w-full border rounded-lg px-2 py-1.5 text-sm">${TEAM_SRS.map(k => `<option value="${esc(k)}" ${h.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>` : ''}
-      <div class="grid grid-cols-2 gap-2"><div>${lab('Tháng bắt đầu')}<input id="hSt" type="month" value="${h.start}" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div><div>${lab('Loại HĐ')}<select id="hT" onchange="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"><option value="12" ${+h.type === 12 ? 'selected' : ''}>12 tháng</option><option value="13" ${+h.type === 13 ? 'selected' : ''}>13 tháng (quý đầu 4 tháng)</option></select></div></div>
-      ${lab('Giá trị HĐ của quán (VNĐ)')}${inp('hV', h.val)}
-      <div class="grid grid-cols-2 gap-2"><div>${lab('Target năm Premium (két)')}<input id="hAP" type="number" inputmode="decimal" value="${esc(h.aP)}" oninput="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div><div>${lab('Target năm Mainstream (két)')}<input id="hAM" type="number" inputmode="decimal" value="${esc(h.aM)}" oninput="hdgAuto()" class="w-full border rounded-lg px-2 py-1.5 text-sm"></div>
-      <div>${lab('CPC Premium (đ/két)')}${inp('hCP', h.cP)}</div><div>${lab('CPC Mainstream (đ/két)')}${inp('hCM', h.cM)}</div></div>
-      ${lab('Chỉ tiêu từng quý – Premium')}<div class="grid grid-cols-4 gap-1.5">${qs('P')}</div><div id="hSumP" class="text-[10px] mt-0.5"></div>
-      ${lab('Chỉ tiêu từng quý – Mainstream')}<div class="grid grid-cols-4 gap-1.5">${qs('M')}</div><div id="hSumM" class="text-[10px] mt-0.5"></div>
-      <div class="text-[10px] text-gray-400 mt-1">HĐ 12 tháng: chia đều 4 quý. HĐ 13 tháng: nhập Q1, 3 quý sau tự chia phần còn lại (làm tròn 5, quý cuối nhận phần dư). Có thể sửa từng quý.</div>
-      <div class="flex gap-2 mt-3"><button onclick="hdgCancel()" class="flex-1 py-2 bg-gray-100 rounded-xl text-sm font-bold">Hủy</button><button onclick="hdgSave()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold">Lưu HĐ</button></div></div>`;
-    window.hdgSug(); window.hdgSum();
+    const [sy, sm] = h.start.split('-').map(Number), yr = new Date().getFullYear();
+    const lab = (t, o) => `<label class="text-[11px] font-bold text-gray-500 block mb-1 mt-3">${t}${o ? ` <span class="font-medium text-gray-400">(${o})</span>` : ''}</label>`;
+    const sec = (ico, t, body) => `<div class="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm mb-3"><div class="flex items-center gap-2"><span class="w-7 h-7 rounded-lg bg-blue-50 flex items-center justify-center text-sm">${ico}</span><b class="text-sm text-gray-800">${t}</b></div>${body}</div>`;
+    const money = (id, v, ph) => `<input id="${id}" type="text" inputmode="numeric" value="${fv(v)}" placeholder="${ph}" oninput="hdgFmt(this)" class="${IN}">`;
+    const qb = (k, col, name, arr) => `<div class="mt-3 rounded-xl border ${col} p-2.5"><div class="flex justify-between items-center mb-1.5"><b class="text-xs">${name}</b><span id="hSum${k}" class="text-[11px]"></span></div><div class="grid grid-cols-4 gap-1.5">${[0, 1, 2, 3].map(j => `<div><div class="text-[9px] text-gray-400 leading-tight mb-0.5" data-q="${j}">Q${j + 1}</div><input id="hQ${k}${j}" type="text" inputmode="numeric" value="${fv((arr || [])[j])}" oninput="hdgSum()" class="${IN} !px-1 text-center font-bold"></div>`).join('')}</div><div class="flex gap-1.5 mt-2 items-end"><div class="flex-1"><div class="text-[10px] text-gray-400 mb-0.5">Target năm (không bắt buộc)</div><input id="hA${k}" type="text" inputmode="numeric" value="${fv(h['a' + k])}" oninput="hdgSum()" class="${IN} !py-2"></div><button type="button" onclick="hdgAuto('${k}')" class="px-3 py-2.5 bg-white border border-gray-300 rounded-xl text-[11px] font-bold active:scale-95">↻ Tự chia</button></div></div>`;
+    $('hdgBody').innerHTML = `<div class="pb-24"><div class="font-black text-base text-gray-800 mb-3">${e ? 'Sửa HĐ' : 'Thêm HĐ Gold'}</div>
+      ${sec('🏪', 'Quán', `<input id="hS" oninput="hdgSug()" placeholder="🔍 Tìm mã / tên outlet…" class="${IN} mt-2.5"><div id="hSug" class="max-h-44 overflow-y-auto border border-gray-200 rounded-xl mt-1.5 text-xs divide-y"></div>
+        <div class="grid grid-cols-2 gap-2"><div>${lab('Mã outlet')}<input id="hC" value="${esc(h.code)}" class="${IN}"></div><div>${lab('Tên outlet')}<input id="hN" value="${esc(h.name)}" class="${IN}"></div></div>
+        <div class="text-[10px] text-gray-400 mt-1">Chọn trong gợi ý (lấy từ các tháng đang chọn) hoặc gõ tay mã + tên.</div>
+        ${isMgr() ? lab('SR phụ trách') + `<select id="hSR" class="${IN}">${TEAM_SRS.map(k => `<option value="${esc(k)}" ${h.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>` : ''}`)}
+      ${sec('📝', 'Hợp đồng', `${lab('Loại HĐ')}<input type="hidden" id="hT" value="${+h.type}"><div class="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-xl">${[12, 13].map(t => `<button type="button" id="hT${t}" onclick="hdgType(${t})" class="py-2 rounded-lg text-xs font-bold">${t} tháng${t === 13 ? ' (Q1 = 4 tháng)' : ''}</button>`).join('')}</div>
+        ${lab('Tháng bắt đầu')}<div class="grid grid-cols-2 gap-2"><select id="hM" onchange="hdgRange()" class="${IN}">${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${k + 1 === sm ? 'selected' : ''}>Tháng ${k + 1}</option>`).join('')}</select><select id="hY" onchange="hdgRange()" class="${IN}">${[...new Set([yr - 1, yr, yr + 1, sy])].sort().map(y => `<option ${y === sy ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+        <div id="hRange" class="text-[11px] text-blue-700 bg-blue-50 rounded-lg px-2.5 py-1.5 mt-2"></div>
+        ${lab('Giá trị HĐ của quán (VNĐ)', 'không bắt buộc')}${money('hV', h.val, 'VD: 80.000.000')}`)}
+      ${sec('🎯', 'Chỉ tiêu từng quý <span class="font-medium text-gray-400 text-[11px]">(két chuẩn 24×330ml)</span>', qb('P', 'border-amber-200 bg-amber-50/40', 'Premium', h.qp) + qb('M', 'border-blue-200 bg-blue-50/40', 'Mainstream', h.qm) + '<div class="text-[10px] text-gray-400 mt-2">Có thể nhập thẳng từng quý nếu không nhớ target năm. “Tự chia”: 12 tháng chia đều; 13 tháng giữ Q1 đã nhập (hoặc 4/13) rồi chia 3 quý sau. HĐ không có Mainstream thì để trống.</div>')}
+      ${sec('💰', 'Phí CPC (đ/két) <span class="font-medium text-gray-400 text-[11px]">không bắt buộc</span>', `<div class="grid grid-cols-2 gap-2"><div>${lab('Premium')}${money('hCP', h.cP, '50.400')}</div><div>${lab('Mainstream')}${money('hCM', h.cM, '15.000')}</div></div>`)}
+      <div class="fixed bottom-0 inset-x-0 max-w-xl mx-auto bg-white border-t p-3 flex gap-2"><button onclick="hdgCancel()" class="flex-1 py-3 bg-gray-100 rounded-xl text-sm font-bold">Hủy</button><button onclick="hdgSave()" class="flex-[2] py-3 bg-[#1F4E79] text-white rounded-xl text-sm font-bold active:scale-95">Lưu HĐ</button></div></div>`;
+    window.hdgType(+h.type); window.hdgSug(); window.hdgSum();
+  };
+  window.hdgType = t => {
+    $('hT').value = t; [12, 13].forEach(x => { $('hT' + x).className = 'py-2 rounded-lg text-xs font-bold ' + (x === t ? 'bg-white text-blue-700 shadow' : 'text-gray-500'); }); window.hdgRange();
+  };
+  window.hdgRange = () => {
+    const start = $('hY').value + '-' + String($('hM').value).padStart(2, '0'), per = periods({ start, type: +$('hT').value, qp: [], qm: [] });
+    $('hRange').textContent = 'HĐ ' + sh(start) + ' → ' + sh(per[3].to) + ' · ' + per.map(p => 'Q' + (p.i + 1) + ' ' + p.from.slice(5) + '–' + p.to.slice(5)).join(' · ');
+    document.querySelectorAll('[data-q]').forEach(el => { const p = per[+el.dataset.q]; el.textContent = 'Q' + (p.i + 1) + ' · ' + p.from.slice(5) + '→' + p.to.slice(5); });
   };
   window.hdgCancel = () => { S.form = false; R(); };
   window.hdgSug = () => {
-    const q = stripVN($('hS').value), l = outlets().filter(o => !q || stripVN(o.code + ' ' + o.name).includes(q)).slice(0, 40);
-    $('hSug').innerHTML = l.length ? l.map(o => `<div onclick="hdgPick('${esc(o.code)}')" class="px-2 py-1.5 border-b active:bg-blue-50"><b>${esc(o.name)}</b> <span class="text-gray-400">${esc(o.code)} · ${esc(TEAM_SR_MAP[o.sr] || o.sr)}</span></div>`).join('') : '<div class="p-2 text-gray-400">Không thấy – gõ tay mã và tên bên dưới</div>';
+    const q = stripVN($('hS').value), l = outlets().filter(o => !q || stripVN(o.code + ' ' + o.name).includes(q)).slice(0, 40); $('hSug').classList.remove('hidden');
+    $('hSug').innerHTML = l.length ? l.map(o => `<div onclick="hdgPick('${esc(o.code)}')" class="px-3 py-2 active:bg-blue-50"><b>${esc(o.name)}</b><div class="text-[10px] text-gray-400">${esc(o.code)} · ${esc(TEAM_SR_MAP[o.sr] || o.sr)}</div></div>`).join('') : '<div class="p-3 text-gray-400">Không thấy – gõ tay mã và tên bên dưới</div>';
   };
-  window.hdgPick = c => { const o = outlets().find(x => x.code === c); if (o) { $('hC').value = o.code; $('hN').value = o.name; } };
-  window.hdgAuto = fromQ1 => {
-    const t = +$('hT').value;
-    ['P', 'M'].forEach(k => {
-      const A = +$('hA' + k).value || 0; if (fromQ1 && t !== 13) return;
-      const q = split(A, t, fromQ1 ? $('hQ' + k + '0').value : null); q.forEach((v, j) => { $('hQ' + k + j).value = A ? v : ''; });
-    }); window.hdgSum();
-  };
+  window.hdgPick = c => { const o = outlets().find(x => x.code === c); if (o) { $('hC').value = o.code; $('hN').value = o.name; $('hS').value = o.name; $('hSug').classList.add('hidden'); } };
   window.hdgSum = () => ['P', 'M'].forEach(k => {
-    const A = +$('hA' + k).value || 0, s = [0, 1, 2, 3].reduce((a, j) => a + (+$('hQ' + k + j).value || 0), 0);
-    $('hSum' + k).innerHTML = (A || s) ? `Tổng 4 quý: <b style="color:${!A || s === A ? '#16a34a' : '#dc2626'}">${f(s)}</b>${A && s !== A ? ' ≠ target năm ' + f(A) : ''}` : '';
+    const A = pn('hA' + k), s = [0, 1, 2, 3].reduce((a, j) => a + pn('hQ' + k + j), 0);
+    $('hSum' + k).innerHTML = (A || s) ? `Tổng: <b style="color:${!A || s === A ? '#16a34a' : '#dc2626'}">${f(s)}</b>${A && s !== A ? ` <span class="text-red-600">≠ ${f(A)}</span>` : ''}` : '';
   });
+  window.hdgAuto = k => {
+    const A = pn('hA' + k), t = +$('hT').value; if (!A) return showToast('Nhập target năm để tự chia', 'info');
+    split(A, t, t === 13 && $('hQ' + k + '0').value ? pn('hQ' + k + '0') : null).forEach((v, j) => { $('hQ' + k + j).value = v || ''; }); window.hdgSum();
+  };
   window.hdgSave = async () => {
-    const g = id => ($(id) ? $(id).value : ''), n = id => +g(id) || 0, code = g('hC').trim(), start = g('hSt');
-    if (!code || !/^\d{4}-\d{2}$/.test(start)) return showToast('Cần mã outlet và tháng bắt đầu', 'error');
-    const qp = [0, 1, 2, 3].map(j => n('hQP' + j)), qm = [0, 1, 2, 3].map(j => n('hQM' + j));
-    const sum = a => a.reduce((x, y) => x + y, 0);
-    if (!sum(qp) && !sum(qm)) return showToast('Nhập target năm hoặc chỉ tiêu quý', 'error');
-    const h = { code, name: g('hN').trim() || code, sr: isMgr() ? g('hSR') : mySR(), start, type: +g('hT'), val: n('hV'), aP: n('hAP') || sum(qp), aM: n('hAM') || sum(qm), cP: n('hCP'), cM: n('hCM'), qp, qm, by: currentUser && currentUser.fullname };
+    const g = id => $(id) ? $(id).value.trim() : '', code = g('hC'), start = $('hY').value + '-' + String($('hM').value).padStart(2, '0'), type = +g('hT'), sum = a => a.reduce((x, y) => x + y, 0);
+    if (!code) return showToast('Cần mã outlet', 'error');
+    let qp = [0, 1, 2, 3].map(j => pn('hQP' + j)), qm = [0, 1, 2, 3].map(j => pn('hQM' + j));
+    if (!sum(qp) && pn('hAP')) qp = split(pn('hAP'), type); if (!sum(qm) && pn('hAM')) qm = split(pn('hAM'), type);
+    if (!sum(qp) && !sum(qm)) return showToast('Nhập chỉ tiêu ít nhất 1 quý', 'error');
+    const h = { code, name: g('hN') || code, sr: isMgr() ? g('hSR') : mySR(), start, type, val: pn('hV'), aP: pn('hAP') || sum(qp), aM: pn('hAM') || sum(qm), cP: pn('hCP'), cM: pn('hCM'), qp, qm, by: currentUser && currentUser.fullname };
     if (!h.sr) return showToast('Thiếu SR phụ trách', 'error');
     if (H.some(x => hid(x) === hid(h) && (!S.edit || hid(S.edit) !== hid(h))) && !confirm('Đã có HĐ cùng outlet và tháng bắt đầu. Ghi đè?')) return;
     try { await save(h, S.edit); H = H.filter(x => hid(x) !== hid(h) && (!S.edit || hid(x) !== hid(S.edit))).concat(h); S.form = false; S.O = null; showToast('Đã lưu HĐ'); await load(); }
