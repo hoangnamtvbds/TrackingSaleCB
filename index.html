@@ -955,7 +955,7 @@
 
           <div class="p-2.5 rounded-2xl bg-purple-50/70 border border-purple-200/70 flex justify-between items-center">
             <div>
-              <span class="font-bold text-purple-950 text-[11px] block">2. IR Visibility (Nhận diện biển hiệu)</span>
+              <span class="font-bold text-purple-950 text-[11px] block">2. IR Visibility (Nhận diện biển hiệu) 👆</span>
               <span id="kpiIrVisRatio" class="text-[10px] text-purple-700 font-semibold mt-0.5 block">0 / 0 điểm đạt</span>
             </div>
             <span id="kpiIrVisPct" class="px-2 py-0.5 bg-purple-600 text-white font-black rounded-lg text-[10px] shadow-xs">0%</span>
@@ -963,7 +963,7 @@
 
           <div class="p-2.5 rounded-2xl bg-sky-50/70 border border-sky-200/70 flex justify-between items-center">
             <div>
-              <span class="font-bold text-sky-950 text-[11px] block">3. SAT Scanned (Quét tủ lạnh)</span>
+              <span class="font-bold text-sky-950 text-[11px] block">3. SAT Scanned (Quét tủ lạnh) 👆</span>
               <span id="kpiSatRatio" class="text-[10px] text-sky-700 font-semibold mt-0.5 block">0 / 0 tủ quét</span>
             </div>
             <span id="kpiSatPct" class="px-2 py-0.5 bg-sky-600 text-white font-black rounded-lg text-[10px] shadow-xs">0%</span>
@@ -1133,7 +1133,7 @@
           💡 <b>Tự nhận diện tháng:</b> mỗi file được xếp đúng tháng của nó (SEC-06 theo ngày giao, FIT-10 theo tiêu đề, DIP-01 theo cột Month, SEC-19 theo ngày báo cáo, FIT-08 theo Working Date). Nạp lẻ file nào cũng được; nạp lại cùng tháng chỉ cập nhật đè riêng tháng đó, các tháng khác giữ nguyên. File SEC-06 có thể chọn <b>nhiều file (nhiều tháng) cùng lúc</b>.
         </div>
         <div>
-          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. TRACKING MASTER / DISPLAY / LISTING FEE (chọn được nhiều file) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
+          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. TRACKING MASTER / DISPLAY / LISTING FEE / FIT-01 (chọn được nhiều file) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
           <input type="file" id="fileTrack" accept=".xlsx" multiple class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
         </div>
         <div>
@@ -1450,11 +1450,11 @@
       if (!rows || !rows.length) throw new Error('Cloud không cho phép xóa (kiểm tra policy DELETE / Row Level Security của bảng sales_data)');
     }
 
-    function emptyMonth() { return { master: [], listing: [], audit: [], targets: {}, coverage: [], visit: [], sec: [], promo: [], _u: '' }; }
+    function emptyMonth() { return { master: [], listing: [], audit: [], targets: {}, coverage: [], visit: [], fit01: [], sec: [], promo: [], _u: '' }; }
     function monthCounts(s) {
       return {
         sec: (s.sec || []).length, promo: (s.promo || []).length, master: (s.master || []).length, listing: (s.listing || []).length,
-        audit: (s.audit || []).length, targets: Object.keys(s.targets || {}).length, coverage: (s.coverage || []).length, visit: (s.visit || []).length
+        audit: (s.audit || []).length, targets: Object.keys(s.targets || {}).length, coverage: (s.coverage || []).length, visit: (s.visit || []).length, fit01: (s.fit01 || []).length
       };
     }
 
@@ -1491,7 +1491,7 @@
       const m = row.master || {};
       MONTH_STORE[ym] = {
         master: m.toft || [], listing: m.listing || [], audit: m.audit || [], targets: m.targets || {},
-        coverage: m.coverage || [], visit: m.visit_perf || [], sec: row.sec || [], promo: row.promo || [], _u: row.updated_at || ''
+        coverage: m.coverage || [], visit: m.visit_perf || [], fit01: m.fit01 || [], sec: row.sec || [], promo: row.promo || [], _u: row.updated_at || ''
       };
       if (MONTH_META[ym]) MONTH_META[ym].updated_at = row.updated_at || '';
       writeMonthCache(ym);
@@ -1503,7 +1503,7 @@
       const counts = monthCounts(s);
       const payload = {
         id: `${MONTH_ROW_PREFIX}${ym}`,
-        master: { toft: s.master, listing: s.listing, audit: s.audit, targets: s.targets, coverage: s.coverage, visit_perf: s.visit, meta: { month: ym, counts, bytes: 0 } },
+        master: { toft: s.master, listing: s.listing, audit: s.audit, targets: s.targets, coverage: s.coverage, visit_perf: s.visit, fit01: s.fit01 || [], meta: { month: ym, counts, bytes: 0 } },
         sec: s.sec, promo: s.promo, updated_at: nowStr
       };
       payload.master.meta.bytes = new Blob([JSON.stringify(payload)]).size;
@@ -1575,6 +1575,7 @@
       } else {
         MASTER = parts[0].master || []; LISTING_FEE = parts[0].listing || []; AUDIT_DATA = parts[0].audit || []; SALES_TARGETS = parts[0].targets || {};
       }
+      FIT01 = lastWith('fit01');
       COVERAGE_DATA = lastWith('coverage');   // L28D là ảnh chụp 28 ngày gần nhất: lấy tháng mới nhất có dữ liệu
     }
 
@@ -1762,12 +1763,14 @@
       if (ING.targets) P(resolve(IM.target, 'FIT-10')).targets = ING.targets;
       if (ING.coverage) P(resolve(IM.cov, 'Coverage SEC-19')).coverage = ING.coverage;
 
+      if (ING.fit01) P(resolve(IM.fit01 || IM.track, 'FIT-01')).fit01 = ING.fit01;
+
       if (opts.skipExisting) Object.keys(plan).forEach(ym => { if (MONTH_META[ym] && !MONTH_META[ym].local) delete plan[ym]; });
       const yms = Object.keys(plan).sort();
       const describe = d => [
         d.sec && `${d.sec.length.toLocaleString('vi-VN')} dòng đơn`, d.master && `${d.master.length} điểm Display`, d.listing && `${d.listing.length} điểm LF`,
         d.audit && `${d.audit.length} điểm chụp TB`, d.targets && `${Object.keys(d.targets).length} SR FIT-10`,
-        d.coverage && `${d.coverage.length} điểm Coverage`, d.visit && `${d.visit.length} cuốc làm đêm`
+        d.coverage && `${d.coverage.length} điểm Coverage`, d.visit && `${d.visit.length} cuốc làm đêm`, d.fit01 && `${d.fit01.length} điểm Visibility/SAT`
       ].filter(Boolean).join(', ');
       for (const ym of yms) {
         if (MONTH_META[ym] && !MONTH_META[ym].local && persist) await ensureMonthLoaded(ym, true);
@@ -2602,7 +2605,7 @@
           : (Object.keys(MONTH_META).length ? { migrated: true } : {
               toft: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA,
               targets: SALES_TARGETS, coverage: COVERAGE_DATA,
-              visit_perf: VISIT_PERFORMANCE
+              visit_perf: VISIT_PERFORMANCE, fit01: FIT01
             });
 
         baseMaster.night_schedules = NIGHT_SCHEDULES;
@@ -3966,6 +3969,47 @@
       }
     }
 
+    // ===== FIT-01: VISIBILITY & SAT đã quét / chưa quét =====
+    let FIT01 = [], fitKind = 'vis', fitDone = false;
+    function parseFit01(wb) {
+      for (const sn of wb.SheetNames) {
+        const raw = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1 });
+        for (let i = 0; i < Math.min(8, raw.length); i++) {
+          const h = Array.from(raw[i] || [], v => stripVN(v || '').trim()), at = k => h.indexOf(k);
+          if (at('satscanned') < 0 || at('customer with irvisibility') < 0) continue;
+          return raw.slice(i + 1).map(r => ({
+            c: String((r || [])[at('code')] || '').trim(), n: String((r || [])[at('name')] || '').trim(), s: normalizeSR((r || [])[at('cvtcsr')]), ch: String((r || [])[at('channel')] || ''),
+            v: +(r || [])[at('customer visibility')] || 0, vs: +(r || [])[at('customer with irvisibility')] || 0,
+            q: +(r || [])[at('satquantity')] || 0, qs: +(r || [])[at('satscanned')] || 0
+          })).filter(x => x.c && TEAM_SRS.includes(x.s) && (x.v || x.q));
+        }
+      }
+      return null;
+    }
+    function openFitList(kind, done) {
+      fitKind = kind; fitDone = !!done;
+      let box = document.getElementById('fitModal');
+      if (!box) { box = document.createElement('div'); box.id = 'fitModal'; document.body.appendChild(box); }
+      box.className = 'fixed inset-0 bg-black/75 flex items-end sm:items-center justify-center p-2'; box.style.zIndex = 70;
+      const sr = document.getElementById('srFilter')?.value || 'ALL', vis = kind === 'vis';
+      const base = FIT01.filter(x => (vis ? x.v : x.q) > 0 && (sr === 'ALL' || x.s === sr));
+      const ok = x => vis ? x.vs >= x.v : x.qs >= x.q;
+      const list = base.filter(x => ok(x) === fitDone), nOk = base.filter(ok).length;
+      const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      const tab = (d, t) => `<button onclick="openFitList('${kind}',${d})" class="flex-1 py-2 rounded-xl font-extrabold text-xs ${d === fitDone ? (d ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white') : 'bg-gray-100 text-gray-500'}">${t}</button>`;
+      box.innerHTML = `<div class="bg-white rounded-3xl p-4 w-full max-w-md flex flex-col" style="max-height:85vh">
+        <div class="flex justify-between items-center mb-2"><b class="text-sm text-[#1F4E79]">${vis ? 'IR Visibility' : 'Tài sản SAT'} (điểm bán)</b><button onclick="document.getElementById('fitModal').remove()" class="px-3 py-1 rounded-full bg-gray-100 font-bold">✕</button></div>
+        <div class="flex gap-2 mb-2">${tab(false, `Chưa quét (${base.length - nOk})`)}${tab(true, `Đã quét (${nOk})`)}</div>
+        <div class="overflow-y-auto space-y-1.5">${list.map(x => `<div onclick="document.getElementById('fitModal').remove();closeTotalKpiModal();openOutlet360('${esc(x.c)}')" class="p-2.5 rounded-xl border border-gray-200 text-xs"><b>${esc(x.n)}</b><div class="text-[10px] text-gray-500">${esc(x.c)} • ${esc(TEAM_SR_MAP[x.s] || x.s)} • ${esc(x.ch)}${vis ? '' : ` • quét ${x.qs}/${x.q} tủ`}</div></div>`).join('') || `<div class="text-center text-xs text-gray-400 py-6">${FIT01.length ? 'Không có điểm nào' : 'Chưa nạp file FIT-01'}</div>`}</div></div>`;
+    }
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#totalKpiModal')) return;
+      for (const [id, kind] of [['kpiIrVisRatio', 'vis'], ['kpiSatRatio', 'sat']]) {
+        const card = document.getElementById(id)?.parentElement.parentElement;
+        if (card && card.contains(e.target)) openFitList(kind);
+      }
+    });
+
     async function processAndSave() {
       const fTracks = Array.from(document.getElementById('fileTrack')?.files || []);
       const fSecList = Array.from(document.getElementById('fileSec')?.files || []).sort((a, b) => a.lastModified - b.lastModified);
@@ -3990,8 +4034,15 @@
       MASTER = null; LISTING_FEE = null; SEC_ORDERS = null; PROMOTIONS = null; AUDIT_DATA = null; SALES_TARGETS = null; COVERAGE_DATA = null; VISIT_PERFORMANCE = null;
 
       try {
+        let fitRows = null;
         for (const fTrack of fTracks) {
           const wb = XLSX.read(await fTrack.arrayBuffer(), { dense: false });
+          const fit = parseFit01(wb);
+          if (fit) {
+            if (fit.length) { fitRows = fit; IM.fit01 = detectMonthTrack(wb, fTrack.name); LOAD_REPORT.info.push(`FIT-01: ${fit.length} điểm có Visibility/SAT`); }
+            else LOAD_REPORT.warn.push('FIT-01: không có điểm nào của team, giữ dữ liệu cũ');
+            continue;
+          }
           IM.track = detectMonthTrack(wb, fTrack.name) || IM.track;
           // ===== DISPLAY (TOFT) =====
           let sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']);
@@ -4326,7 +4377,7 @@
           }
         }
 
-        const ING = { master: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA, targets: SALES_TARGETS, coverage: COVERAGE_DATA, visit: VISIT_PERFORMANCE, secFiles };
+        const ING = { master: MASTER, listing: LISTING_FEE, audit: AUDIT_DATA, targets: SALES_TARGETS, coverage: COVERAGE_DATA, visit: VISIT_PERFORMANCE, fit01: fitRows, secFiles };
         ({ MASTER, LISTING_FEE, SEC_ORDERS, PROMOTIONS, AUDIT_DATA, SALES_TARGETS, COVERAGE_DATA, VISIT_PERFORMANCE } = _bk);
         if (btn) btn.textContent = "Đang nhận diện tháng & gửi lên Cloud...";
         const result = await commitIngest(ING, IM, { persist: true });
