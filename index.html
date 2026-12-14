@@ -573,6 +573,18 @@
             <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Phân bổ cấp độ:</span>
             <button id="btnResetTBLevel" onclick="toggleTBLevel('ALL')" class="hidden text-[10px] font-bold text-blue-600 hover:underline">Tất cả cấp độ</button>
           </div>
+          <div class="grid grid-cols-2 gap-2 text-center select-none">
+            <div id="cardT1" onclick="toggleTBLevel('TẾT L1')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-rose-50/70 border-rose-200 ring-rose-300">
+              <span class="text-[10px] font-bold text-rose-600 block">TẾT LEVEL 1</span>
+              <span id="countT1" class="text-sm font-black text-rose-900 block mt-0.5">0</span>
+              <span id="passT1" class="text-[10px] text-rose-600 font-bold block mt-0.5">Đạt 0/0 điểm</span>
+            </div>
+            <div id="cardT2" onclick="toggleTBLevel('TẾT L2')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-rose-50/70 border-rose-200 ring-rose-300">
+              <span class="text-[10px] font-bold text-rose-600 block">TẾT LEVEL 2</span>
+              <span id="countT2" class="text-sm font-black text-rose-900 block mt-0.5">0</span>
+              <span id="passT2" class="text-[10px] text-rose-600 font-bold block mt-0.5">Đạt 0/0 điểm</span>
+            </div>
+          </div>
           <div class="grid grid-cols-3 gap-2 text-center select-none">
             <div id="cardLV1" onclick="toggleTBLevel('LV1')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-blue-50/70 border-blue-200">
               <span class="text-[10px] font-bold text-blue-600 block">LEVEL 1</span>
@@ -1121,8 +1133,8 @@
           💡 <b>Tự nhận diện tháng:</b> mỗi file được xếp đúng tháng của nó (SEC-06 theo ngày giao, FIT-10 theo tiêu đề, DIP-01 theo cột Month, SEC-19 theo ngày báo cáo, FIT-08 theo Working Date). Nạp lẻ file nào cũng được; nạp lại cùng tháng chỉ cập nhật đè riêng tháng đó, các tháng khác giữ nguyên. File SEC-06 có thể chọn <b>nhiều file (nhiều tháng) cùng lúc</b>.
         </div>
         <div>
-          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. FILE TRACKING MASTER (.xlsx) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
-          <input type="file" id="fileTrack" accept=".xlsx" class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
+          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. TRACKING MASTER / DISPLAY / LISTING FEE (chọn được nhiều file) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
+          <input type="file" id="fileTrack" accept=".xlsx" multiple class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
         </div>
         <div>
           <label class="text-[11px] font-bold text-gray-600 block mb-0.5">2. FILE SEC-06 (.xlsx) <span class="text-gray-400 font-normal">(chọn được nhiều file)</span></label>
@@ -1508,7 +1520,7 @@
         const arr = getArr(p) || [], cnt = {};
         arr.forEach(x => { cnt[x.code] = (cnt[x.code] || 0) + 1; });
         arr.forEach(x => {
-          const k = cnt[x.code] > 1 ? `${x.code}|${x.prog || ''}` : x.code;
+          const k = (cnt[x.code] > 1 ? `${x.code}|${x.prog || ''}` : x.code) + (x.tet ? '|TET' : '');
           const cur = map.get(k);
           if (!cur) map.set(k, Object.assign({}, x, { months: 1 }));
           else {
@@ -2214,7 +2226,7 @@
         const minPre = ((tbItem.level === "LV1") ? 5 : (tbItem.level === "LV2" ? 3 : 2)) * (tbItem.months || 1);
         const effPre = Number((minPre * CASE_VOLUME).toFixed(4));
         const effTot = tbItem.tarHuda + effPre;
-        const isPass = ((hudaHL >= (tbItem.tarHuda - 0.005)) && (preHL >= (effPre - 0.005))) || ((totalHL >= (effTot - 0.005)) && (effTot > 0) && ((preHL / totalHL) >= 0.5));
+        let isPass = !tbItem.noTar && ((hudaHL >= (tbItem.tarHuda - 0.005)) && (preHL >= (effPre - 0.005))) || ((totalHL >= (effTot - 0.005)) && (effTot > 0) && ((preHL / totalHL) >= 0.5));
         const gP = Math.max(0, effPre - preHL), gH = Math.max(0, tbItem.tarHuda - hudaHL);
         const cPre = gP > 0.005 ? Math.min(minPre, Math.ceil((gP - 0.005) / CASE_VOLUME)) : 0;
         const cHu = gH > 0.005 ? Math.ceil((gH + 0.001) / HUDA_CAN20_VOL) : 0;
@@ -2222,7 +2234,8 @@
         const missArr = [];
         if (cHu > 0) missArr.push(`${cHu} th Huda lon 20`);
         if (cPre > 0) missArr.push(`${cPre} th Pre`);
-        const statusText = isPass ? '✓ ĐÃ ĐẠT DISPLAY' : `Thiếu: ${missArr.join(' • ')}`;
+        let statusText = tbItem.noTar ? 'Thiếu target' : isPass ? '✓ ĐÃ ĐẠT DISPLAY' : `Thiếu: ${missArr.join(' • ')}`;
+        if (tbItem.tet) { const t = tetEval(tbItem); isPass = t.isPass; statusText = `${t.status} | ${t.sum} | ${t.extra}`; }
 
         html += `
           <div class="p-3.5 rounded-2xl ${isPass ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} border space-y-1">
@@ -3159,6 +3172,18 @@
           const effPre = Number((minPre * CASE_VOLUME).toFixed(4)), effTot = m.tarHuda + effPre;
           const isPass = ((aH >= (m.tarHuda - 0.005)) && (aP >= (effPre - 0.005))) || ((aTot >= (effTot - 0.005)) && (effTot > 0) && ((aP / aTot) >= 0.5));
 
+          if (m.tet) {
+            const t = tetEval(m), c = TET_CFG[m.tet];
+            if (t.isPass) passC++;
+            listTB.push({ item: m, aH: t.tot - t.pre, aP: t.pre, effPre: c.pre * CASE_VOLUME, effHuda: 0, isPass: t.isPass, pct: 0,
+              miss: `<span class="text-[11px] font-semibold ${t.isPass ? 'text-emerald-600' : 'text-rose-500'}">${t.status}<br>${t.sum}<br><span class="text-amber-700">${t.extra}</span></span>` });
+            return;
+          }
+          if (m.noTar) {
+            if (m.level === "LV1") c1++; else if (m.level === "LV2") c2++; else c3++;
+            listTB.push({ item: m, aH, aP, effPre: 0, effHuda: 0, isPass: false, pct: 0, miss: '<span class="text-[11px] font-semibold text-amber-600">Thiếu target</span>' });
+            return;
+          }
           if (isPass) passC++;
           if (m.level === "LV1") { c1++; if (isPass) p1++; } else if (m.level === "LV2") { c2++; if (isPass) p2++; } else { c3++; if (isPass) p3++; }
           totTH += m.tarHuda; totAH += aH; totTP += effPre; totAP += aP;
@@ -3194,6 +3219,11 @@
           if (loadMoreTbBtn) loadMoreTbBtn.classList.toggle('hidden', listTB.length <= limits.tb);
         }
 
+        [1, 2].forEach(n => {
+          const l = listMaster.filter(m => m.tet === n), el = document.getElementById('cardT' + n);
+          setText('countT' + n, l.length); setText('passT' + n, `Đạt ${l.filter(m => tetEval(m).isPass).length}/${l.length} điểm`);
+          if (el) el.classList.toggle('ring-2', currentTBLevel === 'TẾT L' + n);
+        });
         setText('countLV1', c1); setText('passLV1', `Đạt ${p1}/${c1} điểm`);
         setText('countLV2', c2); setText('passLV2', `Đạt ${p2}/${c2} điểm`);
         setText('countLV3', c3); setText('passLV3', `Đạt ${p3}/${c3} điểm`);
@@ -3869,15 +3899,82 @@
           return { sec: SEC_ORDERS, promo: PROMOTIONS };
     }
 
+    // ===== TRƯNG BÀY TẾT 26086 =====
+    const TET_YMS = ['2026-12', '2027-01'];
+    const TET_CFG = { 1: { tot: 50, pre: 25, extra: '1.500.000đ' }, 2: { tot: 30, pre: 15, extra: '800.000đ' } };
+    const tetOf = t => { t = String(t || '').toUpperCase(); return t.includes('26086') ? (t.includes('LV2') ? 2 : (t.includes('LV1') ? 1 : 0)) : 0; };
+    function tetMonth(m, ym) {
+      const sec = (MONTH_STORE[ym] && MONTH_STORE[ym].sec) || [], priced = sec.some(o => o.pr > 0);
+      let tot = 0, pre = 0;
+      sec.forEach(o => { if (o.code !== m.code || o.fr || (priced && o.pr === 0)) return; tot += o.vol; if (o.category === 'Premium') pre += o.vol; });
+      const c = TET_CFG[m.tet], gT = Math.max(0, c.tot * CASE_VOLUME - tot), gP = Math.max(0, c.pre * CASE_VOLUME - pre);
+      const n = g => g > 0.005 ? Math.ceil((g - 0.005) / CASE_VOLUME) : 0;
+      return { tot, pre, pass: gT <= 0.005 && gP <= 0.005, needPre: n(gP), need: Math.max(n(gT), n(gP)) };
+    }
+    function tetEval(m) {
+      let yms = SELECTED_MONTHS.filter(y => TET_YMS.includes(y)).sort();
+      if (!yms.length) yms = SELECTED_MONTHS.slice().sort();
+      const list = yms.map(y => tetMonth(m, y)), last = list[list.length - 1] || tetMonth(m, '');
+      const isPass = list.length > 0 && list.every(x => x.pass), c = TET_CFG[m.tet];
+      let lost = false, done = 0;
+      const ex = TET_YMS.map(y => {
+        if (!MONTH_STORE[y] && MONTH_META[y]) ensureMonthLoaded(y).then(() => renderAll()).catch(() => {});
+        const has = MONTH_STORE[y] && (MONTH_STORE[y].sec || []).length;
+        if (has && tetMonth(m, y).pass) { done++; return ymLabel(y) + ' ✓'; }
+        if (y < currentYM()) { if (has) { lost = true; return ymLabel(y) + ' ✗'; } return ymLabel(y) + ' chưa có dữ liệu'; }
+        return ymLabel(y) + ' đang chạy';
+      });
+      const extra = lost ? 'Mất Extra' : (done === 2 ? `Đạt Extra ${c.extra}` : `Extra ${c.extra}: ${ex.join(' • ')}`);
+      const sum = `Tổng ${(last.tot / CASE_VOLUME).toFixed(1)}/${c.tot} th • Pre ${(last.pre / CASE_VOLUME).toFixed(1)}/${c.pre} th`;
+      const status = isPass ? '✓ ĐÃ ĐẠT TẾT' : (last.need ? `Thiếu ${last.need} th tiêu chuẩn${last.needPre ? ` (ít nhất ${last.needPre} th Pre)` : ''}` : 'Có tháng Tết chưa đạt');
+      return { isPass, status, sum, extra, tot: last.tot, pre: last.pre };
+    }
+    // File danh sách display (CustomerCode, PAFCode, GHI CHÚ)
+    function parseDisplayList(wb) {
+      for (const name of wb.SheetNames) {
+        const raw = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1 });
+        for (let i = 0; i < Math.min(8, raw.length); i++) {
+          const h = Array.from(raw[i] || [], v => stripVN(v || '').trim());
+          const at = k => h.indexOf(k), C = at('customercode'), P = at('pafcode'), G = at('ghi chu');
+          if (C < 0 || P < 0 || G < 0) continue;
+          const out = []; let ym = '';
+          raw.slice(i + 1).forEach(r => {
+            if (!r || !r[C] || !stripVN(r[G] || '').startsWith('tham gia')) return;
+            const sr = normalizeSR(r[at('sr')]); if (!TEAM_SRS.includes(sr)) return;
+            const prog = String(r[at('displaycode')] || r[P]).trim().toUpperCase(), tet = tetOf(prog);
+            const lv = (prog.match(/LV[123]/) || ['LV3'])[0];
+            ym = ym || ymOf(r[at('year')], r[at('month')]);
+            out.push({ prog, code: String(r[C]).trim(), name: String(r[at('customername')] || '').trim(), sr, level: tet ? 'TẾT L' + tet : lv, tet, tarHuda: 0, tarPre: 0, noTar: !tet });
+          });
+          return { rows: out, ym };
+        }
+      }
+      return null;
+    }
+    // Mã cũ: lấy lại Tar đã nạp trước đó (ghép theo mã điểm)
+    async function fillOldTargets(list, ym) {
+      const yms = Object.keys(MONTH_META).filter(y => y <= ym).sort().reverse();
+      for (const y of yms) {
+        if (!list.some(m => m.noTar)) break;
+        try { await ensureMonthLoaded(y); } catch (e) { continue; }
+        const old = ((MONTH_STORE[y] && MONTH_STORE[y].master) || []).filter(o => !o.tet && !o.noTar);
+        list.forEach(m => {
+          if (!m.noTar) return;
+          const same = old.filter(o => o.code === m.code), o = same.find(x => x.prog === m.prog) || same[0];
+          if (o) { m.tarHuda = o.tarHuda; m.tarPre = o.tarPre; m.noTar = false; }
+        });
+      }
+    }
+
     async function processAndSave() {
-      const fTrack = document.getElementById('fileTrack')?.files[0];
+      const fTracks = Array.from(document.getElementById('fileTrack')?.files || []);
       const fSecList = Array.from(document.getElementById('fileSec')?.files || []).sort((a, b) => a.lastModified - b.lastModified);
       const fAudit = document.getElementById('fileAudit')?.files[0];
       const fTarget = document.getElementById('fileTarget')?.files[0];
       const fCov = document.getElementById('fileCov')?.files[0];
       const fVisit = document.getElementById('fileVisit')?.files[0];
 
-      if (!fTrack && !fSecList.length && !fAudit && !fTarget && !fCov && !fVisit) {
+      if (!fTracks.length && !fSecList.length && !fAudit && !fTarget && !fCov && !fVisit) {
         showToast("Vui lòng chọn ít nhất một file để nạp!", "error");
         return;
       }
@@ -3893,12 +3990,25 @@
       MASTER = null; LISTING_FEE = null; SEC_ORDERS = null; PROMOTIONS = null; AUDIT_DATA = null; SALES_TARGETS = null; COVERAGE_DATA = null; VISIT_PERFORMANCE = null;
 
       try {
-        if (fTrack) {
+        for (const fTrack of fTracks) {
           const wb = XLSX.read(await fTrack.arrayBuffer(), { dense: false });
-          IM.track = detectMonthTrack(wb, fTrack.name);
+          IM.track = detectMonthTrack(wb, fTrack.name) || IM.track;
           // ===== DISPLAY (TOFT) =====
-          const sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']) || wb.SheetNames[0];
-          if (wb.Sheets[sT]) {
+          let sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']);
+          const DL = sT ? null : parseDisplayList(wb);
+          if (DL) {
+            IM.track = DL.ym || IM.track;
+            if (DL.rows.length) {
+              await fillOldTargets(DL.rows, IM.track || currentYM());
+              MASTER = DL.rows;
+              const nt = DL.rows.filter(m => m.noTar).length;
+              LOAD_REPORT.info.push(`Display: ${DL.rows.length} điểm của team (${DL.rows.filter(m => m.tet).length} Tết)`);
+              if (nt) LOAD_REPORT.warn.push(`Display: ${nt} điểm mã cũ chưa có Tar trong dữ liệu đã nạp, hiện "Thiếu target"`);
+            } else LOAD_REPORT.warn.push('Display: không có dòng "Tham gia" thuộc team, giữ dữ liệu cũ');
+          }
+          const isLFFile = wb.SheetNames.some(n => stripVN(headText(wb.Sheets[n], 4)).includes('sale team note'));
+          if (!DL && !sT && !isLFFile) sT = wb.SheetNames[0];
+          if (sT && wb.Sheets[sT]) {
             const raw = XLSX.utils.sheet_to_json(wb.Sheets[sT], { header: 1 });
             let hIdx = -1;
             for (let i = 0; i < Math.min(15, raw.length); i++) {
@@ -3918,7 +4028,7 @@
             const need = { prog: 3, code: 5, name: 6, sr: 8, tarH: 10, tarP: 13 };
             const lbl = { prog: 'Mã chương trình', code: 'Mã điểm bán', name: 'Tên điểm bán', sr: 'SR', tarH: 'Tar Huda', tarP: 'Tar Pre' };
             Object.keys(need).forEach(k => { if (D[k] == null) { D[k] = need[k]; LOAD_REPORT.warn.push(`Display: không thấy cột "${lbl[k]}", dùng tạm cột số ${need[k] + 1}`); } });
-            MASTER = []; let noLv = 0, inTeam = 0;
+            const prevMaster = MASTER; MASTER = []; let noLv = 0, inTeam = 0;
             for (let i = hIdx + 1; i < raw.length; i++) {
               const r = raw[i]; if (!r || !r[D.code]) continue;
               const code = String(r[D.code]).trim();
@@ -3929,19 +4039,20 @@
               const sr = normalizeSR(r[D.sr]);
               if (TEAM_SRS.includes(sr)) inTeam++;
               MASTER.push({
-                prog: pc, code, name: String(r[D.name] || '').trim(), sr, level: lv || "LV3",
+                prog: pc, code, name: String(r[D.name] || '').trim(), sr, level: tetOf(pc) ? 'TẾT L' + tetOf(pc) : (lv || "LV3"), tet: tetOf(pc),
                 tarHuda: parseFloat(r[D.tarH]) || 0, tarPre: parseFloat(r[D.tarP]) || 0
               });
             }
             LOAD_REPORT.info.push(`Display: ${MASTER.length} điểm (${inTeam} điểm của team)`);
-            if (!MASTER.length) LOAD_REPORT.warn.push('Display: không đọc được điểm nào');
+            if (!MASTER.length) { LOAD_REPORT.warn.push('Display: không đọc được điểm nào, giữ dữ liệu cũ'); MASTER = prevMaster; }
             else if (!inTeam) LOAD_REPORT.warn.push('Display: không điểm nào khớp SR của team, kiểm tra cột SR');
             if (noLv) LOAD_REPORT.warn.push(`Display: ${noLv} điểm không có LV1/LV2/LV3 trong mã chương trình, tạm tính LV3`);
           }
 
           // ===== LISTING FEE =====
-          const sL = findSheetSmart(wb, ['listing', 'fee', 'free'], ['code dragon', 'kenh']);
-          if (!sL || !wb.Sheets[sL]) {
+          const sL = wb.SheetNames.find(n => stripVN(headText(wb.Sheets[n], 4)).includes('sale team note')) || (DL ? '' : findSheetSmart(wb, ['listing', 'fee', 'free'], ['code dragon', 'kenh']));
+          if (DL && !sL) { /* file display, không có Listing Fee */ }
+          else if (!sL || !wb.Sheets[sL]) {
             LOAD_REPORT.warn.push('Listing Fee: không tìm thấy sheet (tên chứa listing/fee/free hoặc có cột CODE DRAGON, KÊNH). Giữ nguyên dữ liệu cũ');
           } else {
             const rawLF = XLSX.utils.sheet_to_json(wb.Sheets[sL], { header: 1, defval: "" });
@@ -3968,6 +4079,7 @@
               const row = rawLF[r]; if (!row || row.length === 0) continue;
               const ci = row.findIndex(isCode); if (ci < 0) continue;
               const code = txt(row[ci]);
+              if (row.some(x => stripVN(x || '').trim().startsWith('huy tham gia'))) continue;
               let srIdx = -1;
               for (let j = 0; j < row.length; j++) { if (j !== ci && resolveSR(row[j])) { srIdx = j; break; } }
               const isHDL = row.some(x => stripVN(x).includes('ho duc loi'));
@@ -4268,7 +4380,7 @@
 </div>
 <script>
 (function () {
-  const STD = 0.0792, $ = id => document.getElementById(id), AG = {};
+  const STD = 0.0792, THR = 0.8, $ = id => document.getElementById(id), AG = {};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const f = n => (Math.round((n || 0) * 10) / 10).toLocaleString('vi-VN');
   const isMgr = () => typeof isManagerVerified !== 'undefined' && isManagerVerified;
@@ -4324,72 +4436,150 @@
       });
       p.left = Math.round((p.end - t0) / 864e5); p.until = Math.round((p.beg - t0) / 864e5);
       p.st = t0 < p.beg ? 'wait' : (t0 > p.end ? 'end' : 'act');
-      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10); p.ok = !p.sP && !p.sM;
+      p.sP = Math.max(0, Math.round((p.P - p.aP) * 10) / 10); p.sM = Math.max(0, Math.round((p.M - p.aM) * 10) / 10);
+      // 3 mức theo từng loại: full ≥100% · pass ≥80% (ĐẠT) · fail <80%; n* = số két còn thiếu để chạm mốc 80%
+      const lv = (a, t) => t > 0 ? (a >= t - 0.05 ? 'full' : (a >= t * THR - 1e-6 ? 'pass' : 'fail')) : 'none';
+      p.lP = lv(p.aP, p.P); p.lM = lv(p.aM, p.M);
+      p.nP = p.lP === 'fail' ? Math.ceil((p.P * THR - p.aP) * 10 - 1e-9) / 10 : 0; p.nM = p.lM === 'fail' ? Math.ceil((p.M * THR - p.aM) * 10 - 1e-9) / 10 : 0;
+      p.mW = p.P > 0 && p.lM === 'fail'; p.ok = p.P > 0 ? p.lP !== 'fail' : p.lM !== 'fail';
     });
     const cur = per.find(p => p.st === 'act') || per.find(p => p.st === 'wait') || per[per.length - 1];
     return { per, cur, rank: cur.st === 'act' ? (cur.ok ? 1 : 0) : (cur.st === 'wait' ? 2 : 3) };
   }
 
   // ---- giao diện danh sách ----
-  const bar = (l, a, t, s, late) => {
-    if (!t) return ''; const pc = Math.max(0, Math.min(100, a / t * 100)), c = a >= t ? '#16a34a' : (late ? '#dc2626' : '#f59e0b');
-    return `<div class="mt-2"><div class="flex justify-between items-baseline text-[11px]"><b class="text-gray-700">${l}</b><span class="text-gray-500">${f(a)}/${f(t)} két · <b style="color:${c}">${s ? 'thiếu ' + f(s) : 'đạt'}</b> · ${Math.round(pc)}%</span></div><div class="h-2.5 rounded-full bg-gray-100 mt-1 overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:${c}"></div></div></div>`;
+  // 3 mức: ĐỦ 100% (xanh lá) · ĐẠT ≥80% (xanh dương) · CHƯA ĐẠT <80% (đỏ/cam/vàng theo độ gấp)
+  const RED = '#dc2626', ORG = '#f97316', AMB = '#d97706', GRN = '#16a34a', GRY = '#9ca3af', IND = '#6366f1', SKY = '#0284c7', NAVY = '#1F4E79';
+  const tone = c => (c.st === 'end' || c.left <= 7) ? RED : (c.left <= 15 ? ORG : AMB);
+  const leftTxt = c => c.left <= 0 ? 'hôm nay' : 'còn ' + c.left + ' ngày';
+  const gkey = c => c.st === 'act' ? 'A' + c.end.getTime() : (c.st === 'wait' ? 'W' : 'E');
+  const gname = c => c.st === 'act' ? 'Chốt ' + dm(c.end) : (c.st === 'wait' ? 'Chưa tới kỳ' : 'Đã hết kỳ');
+  const gcol = c => c.st === 'act' ? tone(c) : (c.st === 'wait' ? IND : GRY);
+  const gorder = v => ({ A: 0, W: 1, E: 2 })[gkey(v.cur)[0]] * 1e15 + (v.cur.st === 'act' ? v.cur.end.getTime() : 0);
+  const lvCol = (l, c) => (l === 'full' || l === 'none') ? GRN : (l === 'pass' ? SKY : tone(c));
+  const dot = (col, t) => `<span class="whitespace-nowrap"><span style="color:${col}">●</span> ${t}</span>`;
+  const cnt = (b, o) => (b ? `<b style="color:${RED}">${b} thiếu</b>` : '') + (b && o ? ' · ' : '') + (o ? `<b style="color:${GRN}">${o} đạt</b>` : '');
+  const cnt3 = (b, p, u) => [b ? dot(RED, `<b>${b}</b> thiếu`) : '', p ? dot(SKY, `<b>${p}</b> đạt 80%+`) : '', u ? dot(GRN, `<b>${u}</b> đủ 100%`) : ''].filter(Boolean).join('');
+  // chỉ tiêu chính = Premium (HĐ không có Premium thì lấy Mainstream)
+  const pri = c => c.P > 0 ? { k: 'Premium', a: c.aP, t: c.P, s: c.sP, n: c.nP, l: c.lP } : { k: 'Mainstream', a: c.aM, t: c.M, s: c.sM, n: c.nM, l: c.lM };
+  const lvOf = c => { const l = pri(c).l; return l === 'none' ? 'full' : l; };
+  const pctOf = (a, t) => t > 0 ? Math.round(a / t * 100) : 0;
+  // % hiển thị luôn khớp mức: chưa đạt không bao giờ hiện ≥80%, đạt không hiện <80%, chưa đủ không hiện 100%
+  const pctL = (a, t, l) => { if (!(t > 0)) return 0; const p = Math.round(a / t * 100); return l === 'full' ? Math.max(100, p) : (l === 'fail' ? Math.min(79, p) : Math.min(99, Math.max(80, p))); };
+
+  const ring = (pct, col, size, label) => {
+    const r = 20, C = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct)), fs = size > 44 ? 13 : 10.5;
+    return `<div class="relative shrink-0" style="width:${size}px;height:${size}px"><svg viewBox="0 0 48 48" class="w-full h-full" style="transform:rotate(-90deg)"><circle cx="24" cy="24" r="${r}" fill="none" stroke="#eef0f3" stroke-width="5"/>${p > 0 ? `<circle cx="24" cy="24" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C * p / 100).toFixed(1)} ${C.toFixed(1)}"/>` : ''}</svg><span class="absolute inset-0 flex items-center justify-center font-black" style="font-size:${fs}px;color:${col}">${label != null ? label : pct + '%'}</span></div>`;
   };
-  function alertOf(c) {
-    const q = 'Quý ' + (c.i + 1), need = [c.sP ? f(c.sP) + ' Premium' : '', c.sM ? f(c.sM) + ' Mainstream' : ''].filter(Boolean).join(' · ');
-    if (c.st === 'act') {
-      if (c.ok) return ['bg-green-50 text-green-700', '✔', `Đã đạt chỉ tiêu ${q} · còn ${c.left} ngày`];
-      if (c.left <= 7) return ['bg-red-600 text-white', '🔥', `CHỐT ${q.toUpperCase()} ${c.left <= 0 ? 'HÔM NAY' : 'SAU ' + c.left + ' NGÀY'} (${dm(c.end)}) · thiếu ${need}`];
-      if (c.left <= 15) return ['bg-orange-500 text-white', '⏰', `Sắp chốt ${q} (${dm(c.end)}) · còn ${c.left} ngày · thiếu ${need}`];
-      return ['bg-blue-50 text-blue-700', '📅', `${q} đang chạy · chốt ${dm(c.end)} · còn ${c.left} ngày · thiếu ${need}`];
-    }
-    if (c.st === 'wait') return ['bg-indigo-50 text-indigo-700', '🔜', `${q} bắt đầu sau ${c.until} ngày (${dm(c.beg)})`];
-    return ['bg-gray-100 text-gray-600', '⏹', `Đã hết kỳ ${q} · ${c.ok ? 'đạt chỉ tiêu' : 'chưa đạt'}`];
+  const eqGrid = s => '<div class="grid grid-cols-2 gap-1.5 mt-1.5">' + PACKS.map(([n, k]) => `<div class="bg-white rounded-lg border border-amber-100 px-2 py-1 flex justify-between gap-1"><span class="text-gray-500">${n}</span><b>${Math.ceil(s / k).toLocaleString('vi-VN')} thùng</b></div>`).join('') + '</div>';
+  const warnOf = c => [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
+
+  // thanh tiến độ có vạch mốc 80%
+  const bar = (a, t, col) => `<div class="relative mt-1.5"><div class="h-2 rounded-full bg-gray-100 overflow-hidden"><div class="h-full rounded-full" style="width:${t > 0 ? Math.min(100, a / t * 100) : 0}%;background:${col}"></div></div><i class="absolute rounded-sm" style="left:${THR * 100}%;top:-2px;bottom:-2px;width:2px;background:#374151;opacity:.5"></i></div>`;
+
+  // 1 dòng chỉ tiêu (Premium hoặc Mainstream)
+  function mrow(c, k) {
+    const P = k === 'P', t = P ? c.P : c.M; if (!(t > 0)) return '';
+    const a = P ? c.aP : c.aM, l = P ? c.lP : c.lM, n = P ? c.nP : c.nM, s = P ? c.sP : c.sM, col = lvCol(l, c), pc = pctL(a, t, l), d = c.left + 1;
+    let note;
+    if (l === 'full') note = `<b style="color:${GRN}">✓ Đủ 100%</b>`;
+    else if (l === 'pass') note = `<b style="color:${SKY}">✓ Đã đạt 80%</b><span class="text-gray-400"> · thiếu ${f(s)} để đủ 100%</span>`;
+    else note = `<b style="color:${col}">Thiếu ${f(n)} để đạt 80%</b><span class="text-gray-400"> · ${f(s)} để đủ 100%${c.st === 'act' ? ' · ~' + f(n / d) + '/ngày' : ''}</span>`;
+    return `<div class="px-3.5 py-2.5"><div class="flex justify-between items-baseline gap-2"><span class="text-[11px] font-extrabold text-gray-600">${P ? '👑 Premium' : '🍺 Mainstream'}</span><span class="text-[11px] text-gray-500"><b class="text-gray-900">${f(a)}</b>/${f(t)} két <b class="ml-1 text-[13px]" style="color:${col}">${pc}%</b></span></div>${bar(a, t, col)}<div class="text-[10.5px] mt-1.5 leading-snug">${note}</div></div>`;
   }
-  const eq = s => PACKS.map(([n, k]) => `<b>${Math.ceil(s / k).toLocaleString('vi-VN')}</b> thùng ${n}`).join(' · ');
+  // gợi ý bù hàng quy ra thùng
+  const hint = (nm, l, n, s) => l === 'fail'
+    ? `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800">💡 Bù <b>${f(n)}</b> két ${nm} để đạt 80% ≈</div>${eqGrid(n)}<div class="text-gray-500 mt-1.5">Muốn đủ 100%: thiếu tổng <b>${f(s)}</b> két.</div></div>`
+    : (l === 'pass' ? `<div class="rounded-xl bg-sky-50 border border-sky-200 p-2.5"><div class="font-bold text-sky-800">🎯 ${nm} đã đạt 80%. Muốn đủ 100% bù <b>${f(s)}</b> két ≈</div>${eqGrid(s)}</div>` : '');
+
   function detail(v, i) {
-    const c = v.cur, h = v.h; let o = '<div class="border-t bg-gray-50/60 p-3 text-[11px] space-y-3">';
-    if (c.st === 'act' && !c.ok) {
-      o += `<div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5"><div class="font-bold text-amber-800 mb-1">💡 Gợi ý bù số còn thiếu</div>`;
-      [['Premium', c.sP], ['Mainstream', c.sM]].forEach(([n, s]) => { if (s) o += `<div class="mt-1">Thiếu <b>${f(s)}</b> két ${n} ≈ ${eq(s)}</div>`; });
-      o += '</div>';
-    }
-    o += `<div><div class="font-bold text-gray-700 mb-1">📦 Mặt hàng đã tính – Quý ${c.i + 1} (${sh(c.from)}→${sh(c.to)})</div>`;
-    [['P', 'Premium'], ['M', 'Mainstream']].forEach(([k, n]) => {
-      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c); if (!items.length && !(k === 'P' ? c.P : c.M)) return;
-      o += `<div class="font-bold mt-1.5 ${k === 'P' ? 'text-amber-700' : 'text-blue-700'}">${n}: ${f(k === 'P' ? c.aP : c.aM)} két</div>`;
-      o += items.length ? items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('') : '<div class="text-gray-400">Chưa có đơn trong kỳ</div>';
+    const c = v.cur, h = v.h, nx = v.per[c.i + 1], w = warnOf(c);
+    let o = '<div class="border-t bg-gray-50/70 p-3 text-[11px] space-y-3">';
+    o += `<div class="text-gray-500">${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · HĐ ${h.type} tháng · Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)} · đạt khi ≥ 80% chỉ tiêu quý</div>`;
+    if (w.length) o += `<div class="text-red-500">⚠ ${w.join(' · ')}</div>`;
+    if (c.st === 'act') o += hint('Premium', c.lP, c.nP, c.sP) + hint('Mainstream', c.lM, c.nM, c.sM);
+    o += `<div><div class="font-bold text-gray-700 mb-0.5">📦 Mặt hàng đã tính – Quý ${c.i + 1}</div>`;
+    [['P', 'Premium', 'text-amber-700'], ['M', 'Mainstream', 'text-blue-700']].forEach(([k, n, cl]) => {
+      const tar = k === 'P' ? c.P : c.M, act = k === 'P' ? c.aP : c.aM;
+      const items = Object.keys(c.it).filter(x => c.it[x].k === k).sort((a, b) => c.it[b].c - c.it[a].c);
+      if (!items.length && !tar) return;
+      if (!items.length) { o += `<div class="mt-1.5"><b class="${cl}">${n}:</b> <span class="text-gray-400">0 két · chưa có đơn</span></div>`; return; }
+      o += `<div class="font-bold mt-1.5 ${cl}">${n}: ${f(act)} két</div>`;
+      o += items.map(x => { const t = c.it[x]; return `<div class="flex justify-between gap-2 py-0.5 border-b border-gray-100"><span class="truncate">${esc(x)}</span><span class="shrink-0 text-gray-500">${t.q.toLocaleString('vi-VN')} thùng${t.q ? ' × ' + f2(t.c / t.q) : ''} = <b class="text-gray-800">${f(t.c)}</b></span></div>`; }).join('');
     });
-    o += `<div class="text-gray-400 mt-1.5">Quy đổi theo thể tích: 1 két chuẩn = 24×330ml (7,92 lít) → thùng 20×330 = 0,83 · 24×250 = 0,76 · 20×250 = 0,63. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng hàng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác (không thuộc HĐ).` : ''}</div></div>`;
+    o += `<div class="text-gray-400 mt-1.5">1 két chuẩn = 24×330ml. Hàng trả tự trừ.${c.fr ? ` Đã loại ${c.fr.toLocaleString('vi-VN')} thùng khuyến mãi (Xuat Free).` : ''}${c.ot > 0.5 ? ` Không tính ${f(c.ot)} két nhãn khác.` : ''}</div></div>`;
+    if (nx && c.st === 'act') o += `<div class="rounded-lg bg-indigo-50 text-indigo-700 px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
     o += '<div><div class="font-bold text-gray-700 mb-1">Các quý</div>' + v.per.map(p => `<div class="flex justify-between py-0.5 ${p === c ? 'font-bold text-gray-900' : 'text-gray-500'}"><span>Q${p.i + 1} ${sh(p.from)}→${sh(p.to)}</span><span>P ${f(p.aP)}/${f(p.P)} · M ${f(p.aM)}/${f(p.M)}</span></div>`).join('') + '</div>';
     if (h.val || h.cP || h.cM) o += `<div class="text-gray-400">${h.val ? 'Giá trị HĐ: ' + f(h.val) + ' đ · ' : ''}CPC Premium ${f(h.cP)} · Mainstream ${f(h.cM)} đ/két</div>`;
     if (canEdit(h)) o += `<div class="flex gap-2"><button onclick="hdgForm(${i})" class="flex-1 py-2 bg-white border border-blue-200 text-blue-700 rounded-xl font-bold">✎ Sửa</button><button onclick="hdgDel(${i})" class="flex-1 py-2 bg-white border border-red-200 text-red-600 rounded-xl font-bold">🗑 Xóa</button></div>`;
     return o + '</div>';
   }
+
+  function card(v, i) {
+    const c = v.cur, h = v.h, open = S.open === h.code + h.start, w = warnOf(c);
+    const ico = w.length ? ' <span class="text-red-500 text-[11px]">⚠</span>' : '';
+    const nm = esc(h.name || h.code), arrow = `<span class="text-[10px] text-gray-300 self-center">${open ? '▲' : '▼'}</span>`;
+    const meta = `${esc(h.code)} · ${esc(TEAM_SR_MAP[h.sr] || h.sr)} · Q${c.i + 1} · HĐ ${h.type} tháng`;
+    const box = (inner, col) => `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-2.5" style="border-left:4px solid ${col}">${inner}${open ? detail(v, i) : ''}</div>`;
+    if (c.st === 'wait') {
+      return box(`<div onclick="hdgTog(${i})" class="px-3.5 py-3 flex items-center gap-3 cursor-pointer">${ring(0, IND, 52, 'Q' + (c.i + 1))}<div class="flex-1 min-w-0"><div class="font-extrabold text-[14px] text-gray-800 truncate">${nm}${ico}</div><div class="text-[10px] text-gray-400 truncate">${meta}</div><div class="text-[11px] mt-1.5" style="color:${IND}">Bắt đầu ${dm(c.beg)} (sau ${c.until} ngày) · chỉ tiêu P ${f(c.P)} · M ${f(c.M)}</div></div>${arrow}</div>`, IND);
+    }
+    const l = lvOf(c), col = lvCol(l, c), pl = { full: 'ĐỦ 100%', pass: 'ĐẠT 80%+', fail: 'CHƯA ĐẠT' }[l];
+    return box(`<div onclick="hdgTog(${i})" class="cursor-pointer"><div class="px-3.5 pt-3 pb-2.5 flex items-start gap-2"><div class="flex-1 min-w-0"><div class="font-extrabold text-[14px] text-gray-800 truncate">${nm}${ico}</div><div class="text-[10px] text-gray-400 truncate">${meta}</div></div><div class="shrink-0 flex items-center gap-1.5"><span class="px-2 py-0.5 rounded-lg text-[10px] font-black" style="color:${col};background:${col}1a">${pl}</span>${arrow}</div></div><div class="border-t border-gray-100 divide-y divide-gray-100">${mrow(c, 'P')}${mrow(c, 'M')}</div></div>`, col);
+  }
+
   function R() {
     if (S.form) return;
     const base = H.filter(h => isMgr() ? (S.sr === 'ALL' || h.sr === S.sr) : h.sr === mySR()).map(h => Object.assign({ h }, view(h)));
-    const n7 = base.filter(v => v.rank === 0 && v.cur.left <= 7).length, n15 = base.filter(v => v.rank === 0 && v.cur.left > 7 && v.cur.left <= 15).length, q = stripVN(S.q);
-    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (S.f === 'ALL' || (S.f === 'SOON' && v.rank === 0 && v.cur.left <= 15) || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1)));
-    V.sort((a, b) => a.rank - b.rank || a.cur.left - b.cur.left);
+    const q = stripVN(S.q), gs = {}; let sa = 0, st = 0, ma = 0, mt = 0;
+    base.forEach(v => {
+      const c = v.cur, k = gkey(c), G = gs[k] || (gs[k] = { k, c, n: 0, bad: 0, ok: 0, a: 0, t: 0 }); G.n++;
+      if (c.st !== 'wait') { c.ok ? G.ok++ : G.bad++; const p = pri(c); G.a += p.a; G.t += p.t; sa += p.a; st += p.t; if (c.P > 0 && c.M > 0) { ma += c.aM; mt += c.M; } else if (c.P <= 0 && c.M > 0) { ma += c.aM; mt += c.M; } }
+    });
+    const gl = Object.values(gs).sort((a, b) => gorder({ cur: a.c }) - gorder({ cur: b.c })), gSel = gs[S.g] ? S.g : 'ALL';
+    const nBad = base.filter(v => v.rank === 0).length, nOk = base.filter(v => v.rank === 1).length;
+    const nFull = base.filter(v => v.rank === 1 && lvOf(v.cur) === 'full').length, nPass = nOk - nFull;
+    const nWait = base.filter(v => v.cur.st === 'wait').length, nMW = base.filter(v => v.cur.st !== 'wait' && v.cur.mW).length;
+    V = base.filter(v => (!q || stripVN(v.h.code + ' ' + v.h.name).includes(q)) && (gSel === 'ALL' || gkey(v.cur) === gSel) && (S.f === 'ALL' || (S.f === 'SHORT' && v.rank === 0) || (S.f === 'OK' && v.rank === 1) || (S.f === 'MW' && v.cur.st !== 'wait' && v.cur.mW)));
+    const gap = v => v.cur.st === 'act' ? (pri(v.cur).l === 'fail' ? pri(v.cur).n : pri(v.cur).s) : 0;
+    const lr = v => ({ fail: 0, pass: 1, full: 2, none: 2 })[pri(v.cur).l];
+    V.sort((a, b) => gorder(a) - gorder(b) || (a.cur.ok ? 1 : 0) - (b.cur.ok ? 1 : 0) || lr(a) - lr(b) || gap(b) - gap(a) || String(a.h.name).localeCompare(String(b.h.name)));
+
     const chip = (k, t) => `<button onclick="hdgSet('f','${k}')" class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold ${S.f === k ? 'bg-[#1F4E79] text-white' : 'bg-white border border-gray-200 text-gray-600'}">${t}</button>`;
     let h = `<div class="flex gap-1.5 mb-2.5"><button onclick="hdgForm()" class="flex-1 py-2.5 bg-[#1F4E79] text-white rounded-xl text-xs font-bold active:scale-95">＋ Thêm HĐ</button><button onclick="$('hdgFile').click()" class="py-2.5 px-3 bg-emerald-600 text-white rounded-xl text-xs font-bold active:scale-95">⬆ Tải file</button><button onclick="hdgTpl()" class="py-2.5 px-3 bg-gray-200 rounded-xl text-xs font-bold active:scale-95">⬇ Mẫu</button></div>`;
-    if (n7 || n15) h += `<button onclick="hdgSet('f','SOON')" class="w-full text-left mb-2.5 p-3 rounded-2xl ${n7 ? 'bg-red-600' : 'bg-orange-500'} text-white text-xs font-bold shadow">${n7 ? `🔥 ${n7} HĐ chốt quý trong 7 ngày tới` : ''}${n7 && n15 ? '<br>' : ''}${n15 ? `⏰ ${n15} HĐ chốt quý trong 8–15 ngày` : ''}<span class="block text-[10px] font-medium opacity-90 mt-0.5">Chạm để lọc các HĐ còn thiếu sắp chốt</span></button>`;
-    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
-    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-3 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SOON', '⏰ Sắp chốt ≤15 ngày')}${chip('SHORT', 'Còn thiếu')}${chip('OK', 'Đã đạt')}</div>`;
+    if (isMgr()) h += `<select onchange="hdgSet('sr',this.value)" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2.5 bg-white"><option value="ALL">👥 Tất cả SR</option>${TEAM_SRS.map(k => `<option value="${esc(k)}" ${S.sr === k ? 'selected' : ''}>${esc(TEAM_SR_MAP[k])}</option>`).join('')}</select>`;
+
+    // thanh tổng quan: tổng HĐ + % Premium / Mainstream + thanh phân bổ 3 mức + mỗi mốc chốt 1 thẻ (chạm để lọc)
+    if (base.length) {
+      const tp = pctOf(sa, st), mp = pctOf(ma, mt), kc = p => p >= 100 ? GRN : (p >= 80 ? SKY : NAVY), tot = nBad + nPass + nFull;
+      const kpi = (lb, p, a, t) => t > 0 ? `<div class="text-right"><div class="text-[10px] font-bold text-gray-400">${lb}</div><div class="text-2xl font-black leading-tight" style="color:${kc(p)}">${p}%</div><div class="text-[10px] text-gray-400">${f(a)}/${f(t)} két</div></div>` : '';
+      const seg = (n, col) => n ? `<div style="width:${n / tot * 100}%;background:${col}"></div>` : '';
+      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-3.5 mb-3"><div class="flex items-start justify-between gap-3"><div><div class="text-[10px] font-bold text-gray-400">TỔNG HĐ GOLD</div><div class="text-2xl font-black text-gray-900 leading-tight">${base.length}<span class="text-xs font-bold text-gray-400"> HĐ</span></div></div><div class="flex gap-4">${kpi('👑 PREMIUM', tp, sa, st)}${kpi('🍺 MAINSTREAM', mp, ma, mt)}</div></div>`;
+      h += tot ? `<div class="flex h-2 rounded-full overflow-hidden gap-0.5 mt-3 bg-gray-100">${seg(nBad, RED)}${seg(nPass, SKY)}${seg(nFull, GRN)}</div>` : '';
+      h += `<div class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5 text-[11px] text-gray-600">${cnt3(nBad, nPass, nFull)}${nWait ? dot(IND, `<b>${nWait}</b> chưa tới kỳ`) : ''}</div><div class="text-[10px] text-gray-400 mt-1.5">Đạt = từ 80% chỉ tiêu quý · vạch đen trên thanh tiến độ = mốc 80%</div>`;
+      h += `<div class="grid gap-2 mt-3" style="grid-template-columns:repeat(${Math.min(gl.length, 3)},minmax(0,1fr))">` + gl.map(G => {
+        const on = gSel === G.k, col = gcol(G.c), gp = pctOf(G.a, G.t), gc = gp >= 100 ? GRN : (gp >= 80 ? SKY : col);
+        return `<button onclick="hdgGrp('${G.k}')" class="text-left rounded-xl p-2 active:scale-95 transition-all" style="border:2px solid ${on ? col : '#eef0f3'};background:${on ? col + '12' : '#fafafa'}"><div class="text-[11px] font-black text-gray-800 truncate"><span style="color:${col}">●</span> ${gname(G.c)}</div><div class="text-[10px] text-gray-400 truncate">${G.k[0] === 'A' ? leftTxt(G.c) : '&nbsp;'}</div><div class="text-base font-black text-gray-900 leading-tight mt-0.5">${G.n}<span class="text-[10px] font-bold text-gray-400"> HĐ</span></div><div class="text-[10px] truncate">${cnt(G.bad, G.ok) || '&nbsp;'}</div>${G.t > 0 ? `<div class="flex items-center gap-1 mt-1"><div class="flex-1 h-1.5 rounded-full bg-gray-200 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.min(100, gp)}%;background:${gc}"></div></div><b class="text-[10px]" style="color:${gc}">${gp}%</b></div>` : ''}</button>`;
+      }).join('') + '</div></div>';
+    }
+    h += `<input value="${esc(S.q)}" oninput="hdgSet('q',this.value,1)" placeholder="🔍 Tìm mã / tên outlet…" class="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm mb-2 bg-white"><div class="flex gap-1.5 mb-1 overflow-x-auto">${chip('ALL', 'Tất cả')}${chip('SHORT', 'Chưa đạt (' + nBad + ')')}${chip('OK', 'Đã đạt (' + nOk + ')')}${nMW ? chip('MW', '🍺 Main thiếu (' + nMW + ')') : ''}</div>`;
     if (!V.length) h += '<p class="text-center text-sm text-gray-400 py-8">Chưa có HĐ nào phù hợp. Bấm “＋ Thêm HĐ” hoặc tải file mẫu.</p>';
+
+    // danh sách gom theo mốc chốt; mỗi nhóm 1 tiêu đề + 1 dòng đếm, quán chưa đạt xếp trên, đã đạt xếp dưới
+    const vc = {}; V.forEach(v => { const c = v.cur, k = gkey(c), G = vc[k] || (vc[k] = { bad: 0, pass: 0, full: 0, n: 0, a: 0, t: 0 }); G.n++; if (c.st !== 'wait') { if (!c.ok) G.bad++; else if (lvOf(c) === 'full') G.full++; else G.pass++; const p = pri(c); G.a += p.a; G.t += p.t; } });
+    let last = '';
     V.forEach((v, i) => {
-      const c = v.cur, o = S.open === v.h.code + v.h.start, late = c.left <= 15, a = alertOf(c), nx = v.per[c.i + 1], d = c.left + 1;
-      const warn = [c.miss.length ? 'Chưa nạp SEC-06: ' + c.miss.map(sh).join(', ') : '', c.leg ? 'Có tháng dữ liệu cũ (thiếu mã đơn/khuyến mãi) – nạp lại SEC-06 tháng đó để số chính xác' : ''].filter(Boolean);
-      h += `<div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-3"><div onclick="hdgTog(${i})"><div class="px-3 py-2 text-[11px] font-bold flex gap-1.5 ${a[0]}"><span>${a[1]}</span><span class="flex-1">${a[2]}</span></div><div class="p-3"><div class="font-black text-[15px] text-gray-800 truncate">${esc(v.h.name || v.h.code)}</div><div class="text-[10px] text-gray-400 truncate">${esc(v.h.code)} · ${esc(TEAM_SR_MAP[v.h.sr] || v.h.sr)} · HĐ ${v.h.type} tháng</div><div class="text-[11px] text-gray-500 mt-1.5">Quý ${c.i + 1}: ${sh(c.from)} → ${sh(c.to)} · chốt ${dm(c.end)}</div>${bar('Premium', c.aP, c.P, c.sP, late)}${bar('Mainstream', c.aM, c.M, c.sM, late)}`;
-      if (c.st === 'act' && !c.ok) h += `<div class="mt-2.5 text-[11px] bg-amber-50 text-amber-800 rounded-lg px-2.5 py-1.5">💡 Cần ~${[c.sP ? f(c.sP / d) + ' két Premium' : '', c.sM ? f(c.sM / d) + ' két Mainstream' : ''].filter(Boolean).join(' · ')} mỗi ngày (${d} ngày còn lại, kể cả hôm nay)</div>`;
-      if (c.st === 'act' && c.left <= 15 && nx) h += `<div class="mt-1.5 text-[11px] bg-indigo-50 text-indigo-700 rounded-lg px-2.5 py-1.5">🔜 Quý ${nx.i + 1} bắt đầu ${dm(nx.beg)} · chỉ tiêu P ${f(nx.P)} · M ${f(nx.M)}</div>`;
-      if (warn.length) h += `<div class="text-[10px] text-red-500 mt-2">⚠ ${warn.join(' · ')}</div>`;
-      h += `<div class="text-center text-[10px] text-blue-600 font-bold mt-2">${o ? '▲ Thu gọn' : '▼ Chi tiết · mặt hàng đã tính · gợi ý bù'}</div></div></div>${o ? detail(v, i) : ''}</div>`;
+      const k = gkey(v.cur);
+      if (k !== last) {
+        last = k; const G = vc[k], col = gcol(v.cur), gp = pctOf(G.a, G.t), gc = gp >= 100 ? GRN : (gp >= 80 ? SKY : col), cc = cnt3(G.bad, G.pass, G.full);
+        h += `<div class="mt-4 mb-2 px-1"><div class="flex items-center justify-between"><div class="text-xs font-black text-gray-800"><span style="color:${col}">●</span> ${gname(v.cur)}${v.cur.st === 'act' ? ` <span class="font-bold" style="color:${col}">· ${leftTxt(v.cur)}</span>` : ''}</div><div class="text-[10px] text-gray-500">${G.n} HĐ${G.t > 0 ? ` · Premium <b style="color:${gc}">${gp}%</b>` : ''}</div></div>${cc ? `<div class="flex flex-wrap gap-x-2.5 mt-0.5 text-[10.5px] text-gray-600">${cc}</div>` : ''}</div>`;
+      }
+      h += card(v, i);
     });
     $('hdgBody').innerHTML = h; const el = $('hdgBody').querySelector('input[placeholder*="Tìm"]'); if (el && S._focus) { el.focus(); el.setSelectionRange(99, 99); S._focus = 0; }
   }
   window.hdgSet = (k, v, foc) => { S[k] = v; S._focus = foc; R(); };
+  window.hdgGrp = k => { S.g = (S.g === k ? 'ALL' : k); R(); };
   window.hdgTog = i => { const k = V[i].h.code + V[i].h.start; S.open = S.open === k ? null : k; R(); };
 
   // ---- tải / lưu (mỗi HĐ 1 dòng riêng trên Cloud để nhiều người nhập không ghi đè nhau) ----
