@@ -573,6 +573,18 @@
             <span class="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Phân bổ cấp độ:</span>
             <button id="btnResetTBLevel" onclick="toggleTBLevel('ALL')" class="hidden text-[10px] font-bold text-blue-600 hover:underline">Tất cả cấp độ</button>
           </div>
+          <div class="grid grid-cols-2 gap-2 text-center select-none">
+            <div id="cardT1" onclick="toggleTBLevel('TẾT L1')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-rose-50/70 border-rose-200 ring-rose-300">
+              <span class="text-[10px] font-bold text-rose-600 block">TẾT LEVEL 1</span>
+              <span id="countT1" class="text-sm font-black text-rose-900 block mt-0.5">0</span>
+              <span id="passT1" class="text-[10px] text-rose-600 font-bold block mt-0.5">Đạt 0/0 điểm</span>
+            </div>
+            <div id="cardT2" onclick="toggleTBLevel('TẾT L2')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-rose-50/70 border-rose-200 ring-rose-300">
+              <span class="text-[10px] font-bold text-rose-600 block">TẾT LEVEL 2</span>
+              <span id="countT2" class="text-sm font-black text-rose-900 block mt-0.5">0</span>
+              <span id="passT2" class="text-[10px] text-rose-600 font-bold block mt-0.5">Đạt 0/0 điểm</span>
+            </div>
+          </div>
           <div class="grid grid-cols-3 gap-2 text-center select-none">
             <div id="cardLV1" onclick="toggleTBLevel('LV1')" class="p-2 rounded-2xl border cursor-pointer active:scale-95 transition-all bg-blue-50/70 border-blue-200">
               <span class="text-[10px] font-bold text-blue-600 block">LEVEL 1</span>
@@ -1121,8 +1133,8 @@
           💡 <b>Tự nhận diện tháng:</b> mỗi file được xếp đúng tháng của nó (SEC-06 theo ngày giao, FIT-10 theo tiêu đề, DIP-01 theo cột Month, SEC-19 theo ngày báo cáo, FIT-08 theo Working Date). Nạp lẻ file nào cũng được; nạp lại cùng tháng chỉ cập nhật đè riêng tháng đó, các tháng khác giữ nguyên. File SEC-06 có thể chọn <b>nhiều file (nhiều tháng) cùng lúc</b>.
         </div>
         <div>
-          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. FILE TRACKING MASTER (.xlsx) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
-          <input type="file" id="fileTrack" accept=".xlsx" class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
+          <label class="text-[11px] font-bold text-gray-600 block mb-0.5">1. TRACKING MASTER / DISPLAY / LISTING FEE (chọn được nhiều file) <span id="trackStatusText" class="text-gray-400 font-normal">(Đã lưu)</span></label>
+          <input type="file" id="fileTrack" accept=".xlsx" multiple class="text-xs w-full border border-gray-200 rounded-xl p-1.5 bg-gray-50">
         </div>
         <div>
           <label class="text-[11px] font-bold text-gray-600 block mb-0.5">2. FILE SEC-06 (.xlsx) <span class="text-gray-400 font-normal">(chọn được nhiều file)</span></label>
@@ -1508,7 +1520,7 @@
         const arr = getArr(p) || [], cnt = {};
         arr.forEach(x => { cnt[x.code] = (cnt[x.code] || 0) + 1; });
         arr.forEach(x => {
-          const k = cnt[x.code] > 1 ? `${x.code}|${x.prog || ''}` : x.code;
+          const k = (cnt[x.code] > 1 ? `${x.code}|${x.prog || ''}` : x.code) + (x.tet ? '|TET' : '');
           const cur = map.get(k);
           if (!cur) map.set(k, Object.assign({}, x, { months: 1 }));
           else {
@@ -2214,7 +2226,7 @@
         const minPre = ((tbItem.level === "LV1") ? 5 : (tbItem.level === "LV2" ? 3 : 2)) * (tbItem.months || 1);
         const effPre = Number((minPre * CASE_VOLUME).toFixed(4));
         const effTot = tbItem.tarHuda + effPre;
-        const isPass = ((hudaHL >= (tbItem.tarHuda - 0.005)) && (preHL >= (effPre - 0.005))) || ((totalHL >= (effTot - 0.005)) && (effTot > 0) && ((preHL / totalHL) >= 0.5));
+        let isPass = !tbItem.noTar && ((hudaHL >= (tbItem.tarHuda - 0.005)) && (preHL >= (effPre - 0.005))) || ((totalHL >= (effTot - 0.005)) && (effTot > 0) && ((preHL / totalHL) >= 0.5));
         const gP = Math.max(0, effPre - preHL), gH = Math.max(0, tbItem.tarHuda - hudaHL);
         const cPre = gP > 0.005 ? Math.min(minPre, Math.ceil((gP - 0.005) / CASE_VOLUME)) : 0;
         const cHu = gH > 0.005 ? Math.ceil((gH + 0.001) / HUDA_CAN20_VOL) : 0;
@@ -2222,7 +2234,8 @@
         const missArr = [];
         if (cHu > 0) missArr.push(`${cHu} th Huda lon 20`);
         if (cPre > 0) missArr.push(`${cPre} th Pre`);
-        const statusText = isPass ? '✓ ĐÃ ĐẠT DISPLAY' : `Thiếu: ${missArr.join(' • ')}`;
+        let statusText = tbItem.noTar ? 'Thiếu target' : isPass ? '✓ ĐÃ ĐẠT DISPLAY' : `Thiếu: ${missArr.join(' • ')}`;
+        if (tbItem.tet) { const t = tetEval(tbItem); isPass = t.isPass; statusText = `${t.status} | ${t.sum} | ${t.extra}`; }
 
         html += `
           <div class="p-3.5 rounded-2xl ${isPass ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} border space-y-1">
@@ -3159,6 +3172,18 @@
           const effPre = Number((minPre * CASE_VOLUME).toFixed(4)), effTot = m.tarHuda + effPre;
           const isPass = ((aH >= (m.tarHuda - 0.005)) && (aP >= (effPre - 0.005))) || ((aTot >= (effTot - 0.005)) && (effTot > 0) && ((aP / aTot) >= 0.5));
 
+          if (m.tet) {
+            const t = tetEval(m), c = TET_CFG[m.tet];
+            if (t.isPass) passC++;
+            listTB.push({ item: m, aH: t.tot - t.pre, aP: t.pre, effPre: c.pre * CASE_VOLUME, effHuda: 0, isPass: t.isPass, pct: 0,
+              miss: `<span class="text-[11px] font-semibold ${t.isPass ? 'text-emerald-600' : 'text-rose-500'}">${t.status}<br>${t.sum}<br><span class="text-amber-700">${t.extra}</span></span>` });
+            return;
+          }
+          if (m.noTar) {
+            if (m.level === "LV1") c1++; else if (m.level === "LV2") c2++; else c3++;
+            listTB.push({ item: m, aH, aP, effPre: 0, effHuda: 0, isPass: false, pct: 0, miss: '<span class="text-[11px] font-semibold text-amber-600">Thiếu target</span>' });
+            return;
+          }
           if (isPass) passC++;
           if (m.level === "LV1") { c1++; if (isPass) p1++; } else if (m.level === "LV2") { c2++; if (isPass) p2++; } else { c3++; if (isPass) p3++; }
           totTH += m.tarHuda; totAH += aH; totTP += effPre; totAP += aP;
@@ -3194,6 +3219,11 @@
           if (loadMoreTbBtn) loadMoreTbBtn.classList.toggle('hidden', listTB.length <= limits.tb);
         }
 
+        [1, 2].forEach(n => {
+          const l = listMaster.filter(m => m.tet === n), el = document.getElementById('cardT' + n);
+          setText('countT' + n, l.length); setText('passT' + n, `Đạt ${l.filter(m => tetEval(m).isPass).length}/${l.length} điểm`);
+          if (el) el.classList.toggle('ring-2', currentTBLevel === 'TẾT L' + n);
+        });
         setText('countLV1', c1); setText('passLV1', `Đạt ${p1}/${c1} điểm`);
         setText('countLV2', c2); setText('passLV2', `Đạt ${p2}/${c2} điểm`);
         setText('countLV3', c3); setText('passLV3', `Đạt ${p3}/${c3} điểm`);
@@ -3869,15 +3899,82 @@
           return { sec: SEC_ORDERS, promo: PROMOTIONS };
     }
 
+    // ===== TRƯNG BÀY TẾT 26086 =====
+    const TET_YMS = ['2026-12', '2027-01'];
+    const TET_CFG = { 1: { tot: 50, pre: 25, extra: '1.500.000đ' }, 2: { tot: 30, pre: 15, extra: '800.000đ' } };
+    const tetOf = t => { t = String(t || '').toUpperCase(); return t.includes('26086') ? (t.includes('LV2') ? 2 : (t.includes('LV1') ? 1 : 0)) : 0; };
+    function tetMonth(m, ym) {
+      const sec = (MONTH_STORE[ym] && MONTH_STORE[ym].sec) || [], priced = sec.some(o => o.pr > 0);
+      let tot = 0, pre = 0;
+      sec.forEach(o => { if (o.code !== m.code || o.fr || (priced && o.pr === 0)) return; tot += o.vol; if (o.category === 'Premium') pre += o.vol; });
+      const c = TET_CFG[m.tet], gT = Math.max(0, c.tot * CASE_VOLUME - tot), gP = Math.max(0, c.pre * CASE_VOLUME - pre);
+      const n = g => g > 0.005 ? Math.ceil((g - 0.005) / CASE_VOLUME) : 0;
+      return { tot, pre, pass: gT <= 0.005 && gP <= 0.005, needPre: n(gP), need: Math.max(n(gT), n(gP)) };
+    }
+    function tetEval(m) {
+      let yms = SELECTED_MONTHS.filter(y => TET_YMS.includes(y)).sort();
+      if (!yms.length) yms = SELECTED_MONTHS.slice().sort();
+      const list = yms.map(y => tetMonth(m, y)), last = list[list.length - 1] || tetMonth(m, '');
+      const isPass = list.length > 0 && list.every(x => x.pass), c = TET_CFG[m.tet];
+      let lost = false, done = 0;
+      const ex = TET_YMS.map(y => {
+        if (!MONTH_STORE[y] && MONTH_META[y]) ensureMonthLoaded(y).then(() => renderAll()).catch(() => {});
+        const has = MONTH_STORE[y] && (MONTH_STORE[y].sec || []).length;
+        if (has && tetMonth(m, y).pass) { done++; return ymLabel(y) + ' ✓'; }
+        if (y < currentYM()) { if (has) { lost = true; return ymLabel(y) + ' ✗'; } return ymLabel(y) + ' chưa có dữ liệu'; }
+        return ymLabel(y) + ' đang chạy';
+      });
+      const extra = lost ? 'Mất Extra' : (done === 2 ? `Đạt Extra ${c.extra}` : `Extra ${c.extra}: ${ex.join(' • ')}`);
+      const sum = `Tổng ${(last.tot / CASE_VOLUME).toFixed(1)}/${c.tot} th • Pre ${(last.pre / CASE_VOLUME).toFixed(1)}/${c.pre} th`;
+      const status = isPass ? '✓ ĐÃ ĐẠT TẾT' : (last.need ? `Thiếu ${last.need} th tiêu chuẩn${last.needPre ? ` (ít nhất ${last.needPre} th Pre)` : ''}` : 'Có tháng Tết chưa đạt');
+      return { isPass, status, sum, extra, tot: last.tot, pre: last.pre };
+    }
+    // File danh sách display (CustomerCode, PAFCode, GHI CHÚ)
+    function parseDisplayList(wb) {
+      for (const name of wb.SheetNames) {
+        const raw = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1 });
+        for (let i = 0; i < Math.min(8, raw.length); i++) {
+          const h = Array.from(raw[i] || [], v => stripVN(v || '').trim());
+          const at = k => h.indexOf(k), C = at('customercode'), P = at('pafcode'), G = at('ghi chu');
+          if (C < 0 || P < 0 || G < 0) continue;
+          const out = []; let ym = '';
+          raw.slice(i + 1).forEach(r => {
+            if (!r || !r[C] || !stripVN(r[G] || '').startsWith('tham gia')) return;
+            const sr = normalizeSR(r[at('sr')]); if (!TEAM_SRS.includes(sr)) return;
+            const prog = String(r[at('displaycode')] || r[P]).trim().toUpperCase(), tet = tetOf(prog);
+            const lv = (prog.match(/LV[123]/) || ['LV3'])[0];
+            ym = ym || ymOf(r[at('year')], r[at('month')]);
+            out.push({ prog, code: String(r[C]).trim(), name: String(r[at('customername')] || '').trim(), sr, level: tet ? 'TẾT L' + tet : lv, tet, tarHuda: 0, tarPre: 0, noTar: !tet });
+          });
+          return { rows: out, ym };
+        }
+      }
+      return null;
+    }
+    // Mã cũ: lấy lại Tar đã nạp trước đó (ghép theo mã điểm)
+    async function fillOldTargets(list, ym) {
+      const yms = Object.keys(MONTH_META).filter(y => y <= ym).sort().reverse();
+      for (const y of yms) {
+        if (!list.some(m => m.noTar)) break;
+        try { await ensureMonthLoaded(y); } catch (e) { continue; }
+        const old = ((MONTH_STORE[y] && MONTH_STORE[y].master) || []).filter(o => !o.tet && !o.noTar);
+        list.forEach(m => {
+          if (!m.noTar) return;
+          const same = old.filter(o => o.code === m.code), o = same.find(x => x.prog === m.prog) || same[0];
+          if (o) { m.tarHuda = o.tarHuda; m.tarPre = o.tarPre; m.noTar = false; }
+        });
+      }
+    }
+
     async function processAndSave() {
-      const fTrack = document.getElementById('fileTrack')?.files[0];
+      const fTracks = Array.from(document.getElementById('fileTrack')?.files || []);
       const fSecList = Array.from(document.getElementById('fileSec')?.files || []).sort((a, b) => a.lastModified - b.lastModified);
       const fAudit = document.getElementById('fileAudit')?.files[0];
       const fTarget = document.getElementById('fileTarget')?.files[0];
       const fCov = document.getElementById('fileCov')?.files[0];
       const fVisit = document.getElementById('fileVisit')?.files[0];
 
-      if (!fTrack && !fSecList.length && !fAudit && !fTarget && !fCov && !fVisit) {
+      if (!fTracks.length && !fSecList.length && !fAudit && !fTarget && !fCov && !fVisit) {
         showToast("Vui lòng chọn ít nhất một file để nạp!", "error");
         return;
       }
@@ -3893,12 +3990,25 @@
       MASTER = null; LISTING_FEE = null; SEC_ORDERS = null; PROMOTIONS = null; AUDIT_DATA = null; SALES_TARGETS = null; COVERAGE_DATA = null; VISIT_PERFORMANCE = null;
 
       try {
-        if (fTrack) {
+        for (const fTrack of fTracks) {
           const wb = XLSX.read(await fTrack.arrayBuffer(), { dense: false });
-          IM.track = detectMonthTrack(wb, fTrack.name);
+          IM.track = detectMonthTrack(wb, fTrack.name) || IM.track;
           // ===== DISPLAY (TOFT) =====
-          const sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']) || wb.SheetNames[0];
-          if (wb.Sheets[sT]) {
+          let sT = findSheetSmart(wb, ['toft', 'display'], ['ma diem ban']);
+          const DL = sT ? null : parseDisplayList(wb);
+          if (DL) {
+            IM.track = DL.ym || IM.track;
+            if (DL.rows.length) {
+              await fillOldTargets(DL.rows, IM.track || currentYM());
+              MASTER = DL.rows;
+              const nt = DL.rows.filter(m => m.noTar).length;
+              LOAD_REPORT.info.push(`Display: ${DL.rows.length} điểm của team (${DL.rows.filter(m => m.tet).length} Tết)`);
+              if (nt) LOAD_REPORT.warn.push(`Display: ${nt} điểm mã cũ chưa có Tar trong dữ liệu đã nạp, hiện "Thiếu target"`);
+            } else LOAD_REPORT.warn.push('Display: không có dòng "Tham gia" thuộc team, giữ dữ liệu cũ');
+          }
+          const isLFFile = wb.SheetNames.some(n => stripVN(headText(wb.Sheets[n], 4)).includes('sale team note'));
+          if (!DL && !sT && !isLFFile) sT = wb.SheetNames[0];
+          if (sT && wb.Sheets[sT]) {
             const raw = XLSX.utils.sheet_to_json(wb.Sheets[sT], { header: 1 });
             let hIdx = -1;
             for (let i = 0; i < Math.min(15, raw.length); i++) {
@@ -3918,7 +4028,7 @@
             const need = { prog: 3, code: 5, name: 6, sr: 8, tarH: 10, tarP: 13 };
             const lbl = { prog: 'Mã chương trình', code: 'Mã điểm bán', name: 'Tên điểm bán', sr: 'SR', tarH: 'Tar Huda', tarP: 'Tar Pre' };
             Object.keys(need).forEach(k => { if (D[k] == null) { D[k] = need[k]; LOAD_REPORT.warn.push(`Display: không thấy cột "${lbl[k]}", dùng tạm cột số ${need[k] + 1}`); } });
-            MASTER = []; let noLv = 0, inTeam = 0;
+            const prevMaster = MASTER; MASTER = []; let noLv = 0, inTeam = 0;
             for (let i = hIdx + 1; i < raw.length; i++) {
               const r = raw[i]; if (!r || !r[D.code]) continue;
               const code = String(r[D.code]).trim();
@@ -3929,19 +4039,20 @@
               const sr = normalizeSR(r[D.sr]);
               if (TEAM_SRS.includes(sr)) inTeam++;
               MASTER.push({
-                prog: pc, code, name: String(r[D.name] || '').trim(), sr, level: lv || "LV3",
+                prog: pc, code, name: String(r[D.name] || '').trim(), sr, level: tetOf(pc) ? 'TẾT L' + tetOf(pc) : (lv || "LV3"), tet: tetOf(pc),
                 tarHuda: parseFloat(r[D.tarH]) || 0, tarPre: parseFloat(r[D.tarP]) || 0
               });
             }
             LOAD_REPORT.info.push(`Display: ${MASTER.length} điểm (${inTeam} điểm của team)`);
-            if (!MASTER.length) LOAD_REPORT.warn.push('Display: không đọc được điểm nào');
+            if (!MASTER.length) { LOAD_REPORT.warn.push('Display: không đọc được điểm nào, giữ dữ liệu cũ'); MASTER = prevMaster; }
             else if (!inTeam) LOAD_REPORT.warn.push('Display: không điểm nào khớp SR của team, kiểm tra cột SR');
             if (noLv) LOAD_REPORT.warn.push(`Display: ${noLv} điểm không có LV1/LV2/LV3 trong mã chương trình, tạm tính LV3`);
           }
 
           // ===== LISTING FEE =====
-          const sL = findSheetSmart(wb, ['listing', 'fee', 'free'], ['code dragon', 'kenh']);
-          if (!sL || !wb.Sheets[sL]) {
+          const sL = wb.SheetNames.find(n => stripVN(headText(wb.Sheets[n], 4)).includes('sale team note')) || (DL ? '' : findSheetSmart(wb, ['listing', 'fee', 'free'], ['code dragon', 'kenh']));
+          if (DL && !sL) { /* file display, không có Listing Fee */ }
+          else if (!sL || !wb.Sheets[sL]) {
             LOAD_REPORT.warn.push('Listing Fee: không tìm thấy sheet (tên chứa listing/fee/free hoặc có cột CODE DRAGON, KÊNH). Giữ nguyên dữ liệu cũ');
           } else {
             const rawLF = XLSX.utils.sheet_to_json(wb.Sheets[sL], { header: 1, defval: "" });
@@ -3968,6 +4079,7 @@
               const row = rawLF[r]; if (!row || row.length === 0) continue;
               const ci = row.findIndex(isCode); if (ci < 0) continue;
               const code = txt(row[ci]);
+              if (row.some(x => stripVN(x || '').trim().startsWith('huy tham gia'))) continue;
               let srIdx = -1;
               for (let j = 0; j < row.length; j++) { if (j !== ci && resolveSR(row[j])) { srIdx = j; break; } }
               const isHDL = row.some(x => stripVN(x).includes('ho duc loi'));
