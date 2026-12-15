@@ -17,6 +17,8 @@
     .table-fit-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 680px; font-size: 11px; }
     .table-fit-matrix th, .table-fit-matrix td { border: 1px solid #d1d5db; padding: 5px 8px; text-align: center; white-space: nowrap; }
     .table-fit-matrix th { font-weight: 800; }
+    #updateBar { width:100%; margin-bottom:12px; padding:13px 8px; border-radius:18px; text-align:center; font-weight:900; font-size:13px; color:#fff; background:linear-gradient(90deg,#dc2626,#ea580c); animation:updBlink 1s ease-in-out infinite; }
+    @keyframes updBlink { 0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(234,88,12,.7); } 50% { opacity:.75; box-shadow:0 0 0 7px rgba(234,88,12,0); } }
   </style>
 </head>
 <body class="p-2.5 sm:p-3 pb-28 max-w-lg mx-auto text-gray-800">
@@ -4025,25 +4027,9 @@
       const u = lastUpdateInfo();
       if (!u || !currentUser) return;
       let bar = document.getElementById('updateBar');
-      if (!bar) {
-        bar = document.createElement('div'); bar.id = 'updateBar';
-        bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:45;background:#f59e0b;color:#1f2937;font-weight:800;font-size:11px;padding:4px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap;pointer-events:none';
-        document.body.appendChild(bar);
-      }
-      const label = '🔄 Cập nhật: ' + u.text;
+      if (!bar) { bar = document.createElement('div'); bar.id = 'updateBar'; document.body.prepend(bar); }
+      const label = '🔔 DỮ LIỆU CẬP NHẬT: ' + u.text;
       if (bar.textContent !== label) bar.textContent = label;
-      let seen = ''; try { seen = localStorage.getItem('SEEN_UPDATE') || ''; } catch (e) {}
-      if (seen === u.raw || window.__shownUpdate === u.raw) return;
-      window.__shownUpdate = u.raw;
-      document.getElementById('updatePopup')?.remove();
-      const box = document.createElement('div'); box.id = 'updatePopup';
-      box.style.cssText = 'position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
-      box.innerHTML = `<div style="background:#fff;border-radius:24px;padding:22px;max-width:320px;width:100%;text-align:center;color:#1f2937">
-        <div style="font-size:36px">🔔</div><div style="font-weight:900;font-size:16px;color:#1F4E79">DỮ LIỆU MỚI CẬP NHẬT</div>
-        <div style="font-weight:900;font-size:18px;color:#d97706;margin:10px 0 16px">${u.text}</div>
-        <button style="width:100%;background:#1F4E79;color:#fff;font-weight:800;border-radius:14px;padding:11px">Đã xem</button></div>`;
-      box.querySelector('button').onclick = () => { try { localStorage.setItem('SEEN_UPDATE', u.raw); } catch (e) {} box.remove(); };
-      document.body.appendChild(box);
     }
     setInterval(showLastUpdate, 1500);
 
