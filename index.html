@@ -17,8 +17,8 @@
     .table-fit-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 680px; font-size: 11px; }
     .table-fit-matrix th, .table-fit-matrix td { border: 1px solid #d1d5db; padding: 5px 8px; text-align: center; white-space: nowrap; }
     .table-fit-matrix th { font-weight: 800; }
-    #updateBar { display:table; margin:0 auto 10px; padding:8px 16px; border-radius:999px; font-weight:900; font-size:13px; white-space:nowrap; color:#111; background:#FFE600; animation:updBlink 1s ease-in-out infinite; }
-    @keyframes updBlink { 50% { opacity:.55; transform:scale(.96); } }
+    #updateBar { display:inline-block; padding:1px 8px; border-radius:6px; font-size:11px; font-weight:900; white-space:nowrap; color:#111; background:#FFE600; animation:updBlink 1.2s ease-in-out infinite; }
+    @keyframes updBlink { 50% { opacity:.5; } }
   </style>
 </head>
 <body class="p-2.5 sm:p-3 pb-28 max-w-lg mx-auto text-gray-800">
@@ -253,10 +253,9 @@
             <h1 class="text-[15px] sm:text-base font-black text-[#1F4E79] tracking-tight leading-tight truncate">
               CB Sale Tracking
             </h1>
-            <div class="flex items-center gap-1.5 text-[10px] text-gray-400 font-semibold mt-0.5">
-              <span id="lblLastUpdate" class="truncate">Chưa nạp dữ liệu</span>
-              <span>•</span>
-              <span class="font-bold text-gray-500 italic shrink-0">by LHN</span>
+            <div class="mt-0.5">
+              <span id="lblLastUpdate" class="hidden">Chưa nạp dữ liệu</span>
+              <span id="updateBar">Chưa có dữ liệu</span>
             </div>
           </div>
         </div>
@@ -4027,8 +4026,8 @@
       const u = lastUpdateInfo();
       if (!u || !currentUser) return;
       let bar = document.getElementById('updateBar');
-      if (!bar) { bar = document.createElement('div'); bar.id = 'updateBar'; document.body.prepend(bar); }
-      const label = '🔔 Cập nhật: ' + u.text.replace(' ngày ', ' - ');
+      if (!bar) return;
+      const label = 'Cập nhật ' + u.text.replace(' ngày ', ' - ').slice(0, -5);
       if (bar.textContent !== label) bar.textContent = label;
     }
     setInterval(showLastUpdate, 1500);
@@ -4775,5 +4774,6 @@
 })();
 </script>
 
+  <div class="text-center text-[10px] text-gray-400 font-bold italic mt-4">by LHN</div>
 </body>
 </html>
