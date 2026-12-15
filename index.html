@@ -4010,6 +4010,43 @@
       }
     });
 
+    // ===== Thông báo "cập nhật gần nhất" =====
+    function lastUpdateInfo() {
+      let best = null;
+      Object.values(MONTH_META).forEach(m => {
+        const t = String((m && m.updated_at) || ''), d = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/), h = t.match(/(\d{1,2}):(\d{2})/);
+        if (!d || !h) return;
+        const at = new Date(+d[3], d[2] - 1, +d[1], +h[1], +h[2]);
+        if (!best || at > best.at) best = { at, raw: t, text: `${h[1].padStart(2, '0')}:${h[2]} ngày ${d[1].padStart(2, '0')}/${d[2].padStart(2, '0')}/${d[3]}` };
+      });
+      return best;
+    }
+    function showLastUpdate() {
+      const u = lastUpdateInfo();
+      if (!u || !currentUser) return;
+      let bar = document.getElementById('updateBar');
+      if (!bar) {
+        bar = document.createElement('div'); bar.id = 'updateBar';
+        bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:45;background:#f59e0b;color:#1f2937;font-weight:800;font-size:11px;padding:4px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.3);white-space:nowrap;pointer-events:none';
+        document.body.appendChild(bar);
+      }
+      const label = '🔄 Cập nhật: ' + u.text;
+      if (bar.textContent !== label) bar.textContent = label;
+      let seen = ''; try { seen = localStorage.getItem('SEEN_UPDATE') || ''; } catch (e) {}
+      if (seen === u.raw || window.__shownUpdate === u.raw) return;
+      window.__shownUpdate = u.raw;
+      document.getElementById('updatePopup')?.remove();
+      const box = document.createElement('div'); box.id = 'updatePopup';
+      box.style.cssText = 'position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px';
+      box.innerHTML = `<div style="background:#fff;border-radius:24px;padding:22px;max-width:320px;width:100%;text-align:center;color:#1f2937">
+        <div style="font-size:36px">🔔</div><div style="font-weight:900;font-size:16px;color:#1F4E79">DỮ LIỆU MỚI CẬP NHẬT</div>
+        <div style="font-weight:900;font-size:18px;color:#d97706;margin:10px 0 16px">${u.text}</div>
+        <button style="width:100%;background:#1F4E79;color:#fff;font-weight:800;border-radius:14px;padding:11px">Đã xem</button></div>`;
+      box.querySelector('button').onclick = () => { try { localStorage.setItem('SEEN_UPDATE', u.raw); } catch (e) {} box.remove(); };
+      document.body.appendChild(box);
+    }
+    setInterval(showLastUpdate, 1500);
+
     async function processAndSave() {
       const fTracks = Array.from(document.getElementById('fileTrack')?.files || []);
       const fSecList = Array.from(document.getElementById('fileSec')?.files || []).sort((a, b) => a.lastModified - b.lastModified);
