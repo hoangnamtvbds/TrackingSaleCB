@@ -3181,7 +3181,7 @@
           if (m.tet) {
             const t = tetEval(m), c = TET_CFG[m.tet];
             if (t.isPass) passC++;
-            listTB.push({ item: m, aH: t.tot - t.pre, aP: t.pre, effPre: c.pre * CASE_VOLUME, effHuda: 0, isPass: t.isPass, pct: 0,
+            listTB.push({ item: m, aH: t.tot - t.pre, aP: t.pre, effPre: c.pre * CASE_VOLUME, effHuda: 0, isPass: t.isPass, pct: t.isPass ? 100 : Math.floor((Math.min(t.pre, c.pre * CASE_VOLUME) + Math.min(t.tot - Math.min(t.pre, c.pre * CASE_VOLUME), (c.tot - c.pre) * CASE_VOLUME)) / (c.tot * CASE_VOLUME) * 100 + 1e-6),
               miss: `<span class="text-[11px] font-semibold ${t.isPass ? 'text-emerald-600' : 'text-rose-500'}">${t.status}<br>${t.sum}<br><span class="text-amber-700">${t.extra}</span></span>` });
             return;
           }
@@ -3220,7 +3220,7 @@
           outBox.innerHTML = '';
           const visibleTB = listTB.slice(0, limits.tb);
           visibleTB.forEach(o => {
-            outBox.innerHTML += `<div class="bg-white rounded-2xl p-3.5 card-shadow border border-gray-100 space-y-2"><div class="flex justify-between items-start"><div><div class="text-[10px] font-bold text-gray-400 tracking-wide">${o.item.code} • ${o.item.sr} • <span class="text-blue-600 font-extrabold">${o.item.level}</span></div><div onclick="openOutlet360('${o.item.code}')" class="text-xs font-bold text-[#1F4E79] hover:underline mt-0.5 line-clamp-1 cursor-pointer">🔍 ${o.item.name}</div></div><div class="flex items-center gap-1.5"><span class="text-[11px] font-extrabold ${o.isPass ? 'text-emerald-600' : 'text-gray-400'}">${o.pct}%</span><span class="px-2.5 py-1 text-[10px] font-extrabold rounded-lg ${o.isPass ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}">${o.isPass ? 'ĐẠT' : 'CHƯA ĐẠT'}</span></div></div><div class="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden"><div class="h-full rounded-full ${o.isPass ? 'bg-emerald-500' : 'bg-rose-400'}" style="width: ${Math.min(100, o.pct)}%"></div></div><div class="pt-1 border-t border-gray-50 flex flex-col gap-1 items-start text-xs"><div class="text-[11px] text-gray-500 space-x-2"><span>Huda: <b>${o.aH.toFixed(2)}</b>/${o.effHuda.toFixed(2)}</span><span>Pre: <b>${o.aP.toFixed(2)}</b>/${o.effPre.toFixed(2)}</span></div><div ${o.isPass || o.item.noTar ? '' : `onclick="openSku(${o.item.tet ? 0 : o.effHuda - o.aH},${o.effPre - o.aP},${o.item.tet ? TET_CFG[o.item.tet].tot * CASE_VOLUME - o.aH - o.aP : 0},event)" class="w-full bg-rose-50 rounded-lg px-2 py-1 cursor-pointer"`}>${o.miss}${o.isPass || o.item.noTar ? '' : ' <span class="text-[10px] text-blue-600 font-bold">👆 xem mã</span>'}</div></div></div>`;
+            outBox.innerHTML += `<div class="bg-white rounded-2xl p-3.5 card-shadow border border-gray-100 space-y-2"><div class="flex justify-between items-start"><div><div class="text-[10px] font-bold text-gray-400 tracking-wide">${o.item.code} • ${o.item.sr} • <span class="text-blue-600 font-extrabold">${o.item.level}</span></div><div onclick="openOutlet360('${o.item.code}')" class="text-xs font-bold text-[#1F4E79] hover:underline mt-0.5 line-clamp-1 cursor-pointer">🔍 ${o.item.name}</div></div><div class="flex items-center gap-1.5"><span class="text-[11px] font-extrabold ${o.isPass ? 'text-emerald-600' : 'text-gray-400'}">${o.pct}%</span><span class="px-2.5 py-1 text-[10px] font-extrabold rounded-lg ${o.isPass ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}">${o.isPass ? 'ĐẠT' : 'CHƯA ĐẠT'}</span></div></div><div class="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden"><div class="h-full rounded-full ${o.isPass ? 'bg-emerald-500' : 'bg-rose-400'}" style="width: ${Math.min(100, o.pct)}%"></div></div><div class="pt-1 border-t border-gray-50 flex flex-col gap-1 items-start text-xs"><div class="text-[11px] text-gray-500 space-x-2 ${o.item.tet ? 'hidden' : ''}"><span>Huda: <b>${o.aH.toFixed(2)}</b>/${o.effHuda.toFixed(2)}</span><span>Pre: <b>${o.aP.toFixed(2)}</b>/${o.effPre.toFixed(2)}</span></div><div ${o.isPass || o.item.noTar ? '' : `onclick="openSku('${o.item.code}',${o.effHuda},${o.aH},${o.effPre},${o.aP},${o.item.tet ? TET_CFG[o.item.tet].tot * CASE_VOLUME : 0},event)" class="w-full bg-rose-50 rounded-lg px-2 py-1 cursor-pointer"`}>${o.miss}${o.isPass || o.item.noTar ? '' : ' <span class="text-[10px] text-blue-600 font-bold">👆 xem mã</span>'}</div></div></div>`;
           });
           if (loadMoreTbBtn) loadMoreTbBtn.classList.toggle('hidden', listTB.length <= limits.tb);
         }
@@ -3288,7 +3288,7 @@
           if (!isPass) {
             const gap = Math.max(0, l.tarHL - aHL);
             miss = isTONT ? `<span class="text-[11px] font-semibold text-rose-500">Thiếu <b>${Math.ceil((gap - EPS) / CASE_VOLUME)}</b> th Pre tiêu chuẩn (${pct}%)</span>` : `<span class="text-[11px] font-semibold text-rose-500">Thiếu <b>${Math.ceil((gap - EPS) / HUDA_CAN20_VOL)}</b> th lon 20 (${pct}%)</span>`;
-            if (!isPass) miss = `<span onclick="openSku(${isTONT ? 0 : gap},${isTONT ? gap : 0},0,event)" class="cursor-pointer">${miss} 👆</span>`;
+            if (!isPass) miss = `<span onclick="openSku('${l.code}',${isTONT ? 0 : l.tarHL},${isTONT ? 0 : aHL},${isTONT ? l.tarHL : 0},${isTONT ? aHL : 0},0,event)" class="cursor-pointer">${miss} 👆</span>`;
           }
           const disp = isTONT ? `Thực bán: <b class="text-gray-900">${aTC}</b>/${l.tarCases} th Pre <span class="text-gray-400">(${aHL.toFixed(2)} HL)</span>` : `Thực bán: <b class="text-gray-900">${aTC}</b>/${l.tarCases} th Huda <span class="text-gray-400">(${aHL.toFixed(2)} HL)</span>`;
           prepLF.push({ item: l, isPass, pct, disp, miss });
@@ -4039,7 +4039,7 @@
     const SKU_DEFAULT = [
       { n: 'Huda Sleek', g: 'H', b: 20, ml: 330 }, { n: 'Blanc 1664', g: 'P', b: 24, ml: 330 }, { n: 'Blanc 1664', g: 'P', b: 24, ml: 250 },
       { n: 'Carlsberg bạc', g: 'P', b: 24, ml: 250 }, { n: 'Tuborg Ice/Green', g: 'P', b: 20, ml: 250 }];
-    let SKUS = null, SKU_GAP = [0, 0, 0];
+    let SKUS = null, SKU_CTX = null;
     const skuEsc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     function skuSheet(html) {
       let box = document.getElementById('skuModal');
@@ -4047,9 +4047,9 @@
       box.style.cssText = 'position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;padding:8px';
       box.innerHTML = `<div class="bg-white rounded-3xl p-4 w-full max-w-md overflow-y-auto" style="max-height:85vh"><div class="flex justify-end"><button onclick="document.getElementById('skuModal').remove()" class="px-3 py-1 rounded-full bg-gray-100 font-bold">✕</button></div>${html}</div>`;
     }
-    async function openSku(h, p, t, ev) {
+    async function openSku(code, tH, aH, tP, aP, tot, ev) {
       if (ev) ev.stopPropagation();
-      SKU_GAP = [h, p, t];
+      SKU_CTX = { code, tH, aH, tP, aP, tot };
       if (!SKUS) {
         try { const r = await sbGet('sales_data?id=eq.CFG-SKU&select=id,master'); SKUS = (r && r[0] && r[0].master && r[0].master.skus) || SKU_DEFAULT; }
         catch (e) { return showSku(SKU_DEFAULT); }
@@ -4057,12 +4057,25 @@
       showSku(SKUS);
     }
     function showSku(list) {
-      const [h, p, t] = SKU_GAP;
-      const block = (title, gap, items) => gap > EPS ? `<div class="font-extrabold text-xs text-[#1F4E79] mt-2 mb-1">${title} <span class="text-gray-400">(chọn 1 loại)</span></div>` +
+      const { code, tH, aH, tP, aP, tot } = SKU_CTX;
+      const need = g => g > EPS ? Math.ceil((g - EPS) / CASE_VOLUME) : 0;
+      const th = v => (Math.floor(v / CASE_VOLUME * 10 + 0.01) / 10);
+      let rows, gP = Math.max(0, tP - aP), gH = Math.max(0, tH - aH), title = 'Target';
+      if (tot) {
+        const rT = tot - tP, rA = aH + Math.max(0, aP - tP);
+        gH = Math.max(0, tot - aH - aP - gP);
+        rows = [['Premium (bắt buộc)', tP, Math.min(aP, tP), gP], ['Huda hoặc Premium', rT, Math.min(rA, rT), gH]];
+        title = `${Math.round(tot / CASE_VOLUME)} thùng`;
+      } else rows = [['Premium', tP, aP, gP], ['Huda', tH, aH, gH]].filter(r => r[1] > 0);
+      const name = ([...MASTER, ...LISTING_FEE].find(x => x.code === code) || {}).name || code;
+      const block = (label, gap, items) => gap > EPS ? `<div class="font-extrabold text-xs text-[#1F4E79] mt-3 mb-1">${label}: ${need(gap)} thùng tiêu chuẩn <span class="text-gray-400">(chọn 1)</span></div>` +
         items.map(k => `<div class="flex justify-between items-center p-2 rounded-xl border border-gray-200 mb-1 text-xs"><span>${skuEsc(k.n)} <span class="text-gray-400">${k.b}x${k.ml}ml</span></span><b class="text-rose-600">${Math.ceil((gap - EPS) / (k.b * k.ml / 100000))} thùng</b></div>`).join('') : '';
+      const huda = list.filter(k => k.g === 'H'), pre = list.filter(k => k.g === 'P');
       const canEdit = isManagerVerified || (currentUser && currentUser.role === 'ADMIN');
-      skuSheet(block('Thiếu Huda', h, list.filter(k => k.g === 'H')) + block('Thiếu Premium', p, list.filter(k => k.g === 'P')) +
-        (t > p + EPS ? block('Thiếu tổng Tết (đã gồm Premium ở trên)', t, list) : '') +
+      skuSheet(`<div class="font-black text-sm text-[#1F4E79] mb-2">${skuEsc(name)}</div>
+        <table class="w-full text-xs text-center"><tr class="text-gray-400"><th class="text-left">${title}</th><th>Target</th><th>Đã nhập</th><th>Cần thêm</th></tr>
+        ${rows.map(r => `<tr class="border-t border-gray-100"><td class="text-left py-2 font-bold">${r[0]}</td><td>${Math.round(r[1] / CASE_VOLUME)}</td><td>${th(r[2])}</td><td class="font-black ${r[3] > EPS ? 'text-rose-600' : 'text-emerald-600'}">${need(r[3]) || '✓'}</td></tr>`).join('')}</table>` +
+        block('Premium', gP, pre) + block(tot ? 'Phần còn lại' : 'Huda', gH, tot ? [...huda, ...pre] : huda) +
         (canEdit ? '<button onclick="editSku()" class="w-full mt-2 py-2 rounded-xl bg-gray-100 text-xs font-bold">⚙️ Thêm / sửa / xóa mã hàng</button>' : ''));
     }
     const skuRow = k => `<div class="skuRow flex gap-1 mb-1 text-xs"><input value="${skuEsc(k.n)}" placeholder="Tên" class="border rounded-lg p-1 flex-1 min-w-0"><select class="border rounded-lg"><option value="P" ${k.g === 'P' ? 'selected' : ''}>Pre</option><option value="H" ${k.g === 'H' ? 'selected' : ''}>Huda</option></select><input type="number" value="${k.b}" title="Số lon/chai" class="border rounded-lg p-1 w-11">x<input type="number" value="${k.ml}" title="ml" class="border rounded-lg p-1 w-14"><button onclick="this.parentElement.remove()" class="px-1">🗑</button></div>`;
