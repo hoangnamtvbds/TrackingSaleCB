@@ -17,8 +17,8 @@
     .table-fit-matrix { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 680px; font-size: 11px; }
     .table-fit-matrix th, .table-fit-matrix td { border: 1px solid #d1d5db; padding: 5px 8px; text-align: center; white-space: nowrap; }
     .table-fit-matrix th { font-weight: 800; }
-    #updateBar { width:100%; margin-bottom:12px; padding:13px 8px; border-radius:18px; text-align:center; font-weight:900; font-size:13px; color:#fff; background:linear-gradient(90deg,#dc2626,#ea580c); animation:updBlink 1s ease-in-out infinite; }
-    @keyframes updBlink { 0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(234,88,12,.7); } 50% { opacity:.75; box-shadow:0 0 0 7px rgba(234,88,12,0); } }
+    #updateBar { display:table; margin:0 auto 10px; padding:8px 16px; border-radius:999px; font-weight:900; font-size:13px; white-space:nowrap; color:#111; background:#FFE600; animation:updBlink 1s ease-in-out infinite; }
+    @keyframes updBlink { 50% { opacity:.55; transform:scale(.96); } }
   </style>
 </head>
 <body class="p-2.5 sm:p-3 pb-28 max-w-lg mx-auto text-gray-800">
@@ -4028,7 +4028,7 @@
       if (!u || !currentUser) return;
       let bar = document.getElementById('updateBar');
       if (!bar) { bar = document.createElement('div'); bar.id = 'updateBar'; document.body.prepend(bar); }
-      const label = '🔔 DỮ LIỆU CẬP NHẬT: ' + u.text;
+      const label = '🔔 Cập nhật: ' + u.text.replace(' ngày ', ' - ');
       if (bar.textContent !== label) bar.textContent = label;
     }
     setInterval(showLastUpdate, 1500);
