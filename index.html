@@ -3016,7 +3016,7 @@
             sumCovTar += (d.cov_tar || 0); sumCovAct += (d.cov_act || 0);
             sumSkuPriTar += (d.sku_pri_tar || 0); sumSkuPriAct += (d.sku_pri_act || 0);
             sumCpdTar += (d.cpd_tar || 0); sumCpdAct += (d.cpd_act || 0);
-            sumFitTarPct += Math.round((d.fit_tar || 0) * 100); sumFitActPct += Math.round((d.fit_act || 0) * 100);
+            sumFitTarPct += (d.fit_tar || 0) * 100; sumFitActPct += (d.fit_act || 0) * 100;
             sumVorTar += (d.vor_tar || 0); sumVorAct += (d.vor_act || 0);
             sumTotVisit += (d.total_visit || 0); sumIrProd += (d.ir_product || 0);
             sumTotVisib += (d.total_visibility || 0); sumIrVisib += (d.ir_visibility || 0);
@@ -3031,8 +3031,8 @@
           const pC = sumCovTar > 0 ? Math.round((sumCovAct / sumCovTar) * 100) : 0;
           const pS = sumSkuPriTar > 0 ? Math.round((sumSkuPriAct / sumSkuPriTar) * 100) : 0;
           const pCPD = sumCpdTar > 0 ? Math.round((sumCpdAct / sumCpdTar) * 100) : 0;
-          const avgFT = cnt > 0 ? Math.round(sumFitTarPct / cnt) : 0, avgFA = cnt > 0 ? Math.round(sumFitActPct / cnt) : 0;
-          const pF = avgFT > 0 ? Math.round((avgFA / avgFT) * 100) : 0;
+          const avgFT = cnt > 0 ? (sumFitTarPct / cnt).toFixed(2) : '0.00', avgFA = cnt > 0 ? (sumFitActPct / cnt).toFixed(2) : '0.00';
+          const pF = +avgFT > 0 ? Math.floor((avgFA / avgFT) * 100 + 1e-9) : 0;
           const pVOR = sumVorTar > 0 ? Math.round((sumVorAct / sumVorTar) * 100) : 0;
           const pIrProd = sumTotVisit > 0 ? Math.round((sumIrProd / sumTotVisit) * 100) : 0;
           const pIrVis = sumTotVisib > 0 ? Math.round((sumIrVisib / sumTotVisib) * 100) : 0;
@@ -3061,7 +3061,7 @@
           const mT = d.mep_tar || 0, mA = d.mep_act || 0, mAch = Math.round((d.mep_ach || 0) * 100);
           const cT = d.cov_tar || 0, cA = d.cov_act || 0, cAch = cT > 0 ? Math.round((cA / cT) * 100) : 0;
           const spT = d.sku_pri_tar || 0, spA = d.sku_pri_act || 0, spAch = spT > 0 ? Math.round((spA / spT) * 100) : 0;
-          const fTP = Math.round((d.fit_tar || 0) * 100), fAP = Math.round((d.fit_act || 0) * 100), fAch = Math.round((d.fit_ach || 0) * 100);
+          const fTP = ((d.fit_tar || 0) * 100).toFixed(2), fAP = ((d.fit_act || 0) * 100).toFixed(2), fAch = Math.floor((d.fit_ach || 0) * 100 + 1e-9);
           const cpdT = (d.cpd_tar || 0).toFixed(1), cpdA = (d.cpd_act || 0).toFixed(1), cpdAch = parseFloat(cpdT) > 0 ? Math.round((parseFloat(cpdA) / parseFloat(cpdT)) * 100) : 0;
           const vorT = Math.round(d.vor_tar || 0), vorA = Math.round(d.vor_act || 0), vorAch = vorT > 0 ? Math.round((vorA / vorT) * 100) : 0;
           const totVis = Math.round(d.total_visit || 0), irProd = Math.round(d.ir_product || 0);
