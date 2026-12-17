@@ -1185,6 +1185,7 @@
     const ADMIN_PIN = "6868", EXPORT_PIN = "8888";
     const CASE_VOLUME = 0.0792, HUDA_CAN20_VOL = 0.066, EPS = 0.0005;
     // target làm tròn 2 số lẻ (0.40) được đưa về đúng số thùng (5 = 0.396)
+    const HUDA_LV = { LV1: 5, LV2: 2, LV3: 1 }; // thùng Huda tối thiểu mỗi tháng theo level
     const snapHL = x => { const r = x / CASE_VOLUME; return Math.abs(r - Math.round(r)) <= 0.07 ? Math.round(r) * CASE_VOLUME : x; };
     const SUPABASE_URL = "https://incbokfnoabjhvbwxkli.supabase.co";
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImluY2Jva2Zub2Fiamh2Ynd4a2xpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1MzY2MzksImV4cCI6MjEwNzExMjYzOX0.r5VHjllA4sX_XqTE7yeczmIue-yVZHMR2LSYjQC-Z5I";
@@ -1570,7 +1571,7 @@
       VISIT_PERFORMANCE = cat('visit');
       if (!parts.length) { MASTER = []; LISTING_FEE = []; AUDIT_DATA = []; COVERAGE_DATA = []; SALES_TARGETS = {}; return; }
       if (multi) {
-        MASTER = mergeByCode(parts, p => (p.master || []).map(m => ({ ...m, tarHuda: snapHL(m.tarHuda || 0), tarPre: snapHL(m.tarPre || 0) })), ['tarHuda', 'tarPre']);
+        MASTER = mergeByCode(parts, p => (p.master || []).map(m => m.tet ? m : { ...m, tarHuda: (HUDA_LV[m.level] ?? 1) * CASE_VOLUME, tarPre: snapHL(m.tarPre || 0), noTar: false }), ['tarHuda', 'tarPre']);
         LISTING_FEE = mergeByCode(parts, p => (p.listing || []).map(l => ({ ...l, tarHL: snapHL(l.tarHL || 0) })), ['tarHL', 'tarCases']);
         AUDIT_DATA = [];
         sel.forEach(ym => (MONTH_STORE[ym].audit || []).forEach(a => AUDIT_DATA.push(Object.assign({}, a, { ym, name: `${a.name} · ${ymLabel(ym)}` }))));
@@ -4132,7 +4133,7 @@
           if (DL) {
             IM.track = DL.ym || IM.track;
             if (DL.rows.length) {
-              await fillOldTargets(DL.rows, IM.track || currentYM());
+              DL.rows.forEach(m => { m.noTar = false; });
               MASTER = DL.rows;
               const nt = DL.rows.filter(m => m.noTar).length;
               LOAD_REPORT.info.push(`Display: ${DL.rows.length} điểm của team (${DL.rows.filter(m => m.tet).length} Tết)`);
