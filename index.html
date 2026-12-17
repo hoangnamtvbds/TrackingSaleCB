@@ -1577,7 +1577,8 @@
         sel.forEach(ym => (MONTH_STORE[ym].audit || []).forEach(a => AUDIT_DATA.push(Object.assign({}, a, { ym, name: `${a.name} · ${ymLabel(ym)}` }))));
         SALES_TARGETS = mergeTargets(parts);
       } else {
-        MASTER = parts[0].master || []; LISTING_FEE = parts[0].listing || []; AUDIT_DATA = parts[0].audit || []; SALES_TARGETS = parts[0].targets || {};
+        MASTER = (parts[0].master || []).map(m => m.tet ? m : { ...m, tarHuda: (HUDA_LV[m.level] ?? 1) * CASE_VOLUME, tarPre: snapHL(m.tarPre || 0), noTar: false });
+        LISTING_FEE = (parts[0].listing || []).map(l => ({ ...l, tarHL: snapHL(l.tarHL || 0) })); AUDIT_DATA = parts[0].audit || []; SALES_TARGETS = parts[0].targets || {};
       }
       FIT01 = lastWith('fit01');
       COVERAGE_DATA = lastWith('coverage');   // L28D là ảnh chụp 28 ngày gần nhất: lấy tháng mới nhất có dữ liệu
@@ -3339,7 +3340,11 @@
         else if (currentAuditStatus === 'NEED_SECOND') fAudit = fAudit.filter(a => a.count === 1);
         else if (currentAuditStatus === 'NONE') fAudit = fAudit.filter(a => a.count === 0);
         if (searchKeyword) fAudit = fAudit.filter(a => a.name.toLowerCase().includes(searchKeyword) || a.code.toLowerCase().includes(searchKeyword));
-        fAudit.sort((a,b) => a.count - b.count);
+        const day0 = t => { const m = String(t || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; };
+        const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+        const opens = a => { const d = a.count === 1 ? day0(a.audits[0].date) : null; return d ? new Date(d.getTime() + 7 * 86400000) : null; };
+        const rank = a => a.count === 1 ? ((opens(a) || 0) <= today0 ? 0 : 2) : (a.count === 0 ? 1 : 3);
+        fAudit.sort((a, b) => rank(a) - rank(b) || (opens(a) || 0) - (opens(b) || 0));
 
         const aBox = document.getElementById('auditOutletList'); 
         const loadMoreAuditBtn = document.getElementById('loadMoreAuditBox');
@@ -3352,7 +3357,15 @@
               a.audits.forEach((aud, i) => {
                 detHTML += `<div class="flex justify-between items-center text-[10px] py-0.5 border-b border-gray-50 last:border-0"><span class="text-gray-600">Lần ${i + 1}: <b class="text-gray-800">${aud.date}</b></span><span class="${aud.result.includes('Đạt') ? 'text-emerald-700 font-extrabold' : 'text-rose-600 font-extrabold'}">${aud.result}</span></div>`;
               });
-              if (a.count === 1) detHTML += `<div class="text-[10px] text-amber-700 font-semibold mt-0.5">⚠️ Cần chấm Lần 2 trước ngày 25</div>`;
+              if (a.count === 1) {
+                const op = opens(a), dd = d => d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+                const late = op && op.getDate() > 25 && op.getMonth() === day0(a.audits[0].date).getMonth();
+                if (op && op <= today0) detHTML += `<div class="text-[11px] text-emerald-700 font-black mt-0.5 bg-emerald-50 rounded-lg px-2 py-1">✅ ĐÃ CÓ THỂ CHỤP LẦN 2 (cách lần 1 đủ 7 ngày) • trước ngày 25</div>`;
+              else if (op) detHTML += `<div class="text-[11px] text-gray-500 font-bold mt-0.5 bg-gray-50 rounded-lg px-2 py-1">⏳ Chụp lần 2 từ ${dd(op)} (còn ${Math.ceil((op - today0) / 86400000)} ngày)${late ? ' <span class="text-rose-600">• quá ngày 25, không kịp</span>' : ''}</div>`;
+            } else if (a.count >= 2) {
+              const g = (day0(a.audits[1].date) - day0(a.audits[0].date)) / 86400000;
+              if (g < 7) detHTML += `<div class="text-[10px] text-rose-600 font-bold mt-0.5">⚠️ Lần 2 chỉ cách lần 1 ${g} ngày (cần ≥ 7 ngày)</div>`;
+            }
             }
             aBox.innerHTML += `<div class="bg-white rounded-2xl p-3.5 card-shadow border border-gray-100 space-y-2"><div class="flex justify-between items-start"><div><div class="text-[10px] font-bold text-gray-400 tracking-wide">${a.code} • ${TEAM_SR_MAP[a.sr] || a.sr}</div><div onclick="openOutlet360('${a.code}')" class="text-xs font-bold text-[#1F4E79] hover:underline mt-0.5 line-clamp-1 cursor-pointer">🔍 ${a.name}</div></div><div><span class="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold ${a.count >= 2 ? 'bg-emerald-100 text-emerald-800' : (a.count === 1 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700')}">${a.count >= 2 ? 'ĐỦ 2 LẦN' : (a.count === 1 ? 'THIẾU LẦN 2' : 'CHƯA CHẤM')}</span></div></div><div class="pt-1.5 border-t border-gray-100">${detHTML}</div></div>`;
           });
